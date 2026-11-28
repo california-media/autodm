@@ -62,6 +62,12 @@ describe('connecting the practice Instagram account', () => {
     expect(raw?.token?.keyId).toBe('k1')
   })
 
+  it('loads the account’s posts in the background after connecting', async () => {
+    await h.drain()
+    const posts = await db.collection('social_posts').find({ providerPostId: /^mock_post_/ }).toArray()
+    expect(posts.length).toBe(3)
+  })
+
   it('marks the checklist step done and logs the connection', async () => {
     const overview = overviewSchema.parse(await (await h.request(`/v1/w/${slugA}/overview`, { cookie: ana })).json())
     expect(overview.checklist.accountConnected).toBe(true)

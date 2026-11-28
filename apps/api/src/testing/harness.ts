@@ -9,9 +9,11 @@ import type { Env } from '@autodm/core/env'
 import { createLogger } from '@autodm/core/log'
 import { DevMailer, listDevMail } from '@autodm/core/mail'
 import { InlineQueue } from '@autodm/core/queue'
+import type { JobHandlers } from '@autodm/core/queue'
 import type { Hono } from 'hono'
 import { organizationHooks } from '../hooks.ts'
 import { createApp } from '../http/app.ts'
+import { buildJobHandlers } from '../jobs.ts'
 import type { AppEnv } from '../http/types.ts'
 
 export const APP_ORIGIN = 'https://app.example.test'
@@ -35,6 +37,8 @@ export interface Harness {
   verifyLatest(email: string): Promise<{ response: Response; cookie: string }>
   signUpVerified(name: string, email: string): Promise<string>
   createWorkspace(cookie: string, name: string, timezone?: string): Promise<{ id: string; slug: string }>
+  /** Waits for queued background jobs (event processing, post sync) to finish. */
+  drain(): Promise<void>
 }
 
 /** Cookie header ("a=1; b=2") built from a response's Set-Cookie headers. */
@@ -69,8 +73,10 @@ export async function createHarness(overrides: Record<string, string> = {}): Pro
   const data = await createDataAccess(async () => db)
   const mailer = new DevMailer({ data, logger })
   const auth = createAuth({ db, client, env, mailer, hooks: organizationHooks(data) })
-  const queue = new InlineQueue(() => ({}), { logger })
+  let handlers: JobHandlers = {}
+  const queue = new InlineQueue(() => handlers, { logger })
   const app = createApp({ env, logger, data, queue, auth })
+  handlers = buildJobHandlers({ data, env })
 
   const request = async (path: string, opts: RequestOptions = {}): Promise<Response> => {
     const headers: Record<string, string> = { Origin: APP_ORIGIN, ...opts.headers }
@@ -113,5 +119,5 @@ export async function createHarness(overrides: Record<string, string> = {}): Pro
     return { id: org.id, slug: org.slug }
   }
 
-  return { app, env, data, auth, request, signUp, verifyLatest, signUpVerified, createWorkspace }
+  return { app, env, data, auth, request, signUp, verifyLatest, signUpVerified, createWorkspace, drain: () => queue.drain() }
 }

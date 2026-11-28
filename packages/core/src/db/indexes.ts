@@ -52,6 +52,11 @@ export const INDEXES: IndexSpec[] = [
     options: { name: 'ttl_receivedAt', expireAfterSeconds: 30 * 86400 },
     tenant: false,
   },
+  { collection: 'comments', key: { orgId: 1, accountId: 1, providerCommentId: 1 }, options: { name: 'one_per_comment', unique: true }, tenant: true },
+  { collection: 'comments', key: { orgId: 1, accountId: 1, createdAt: -1 }, options: { name: 'org_account_newest' }, tenant: true },
+  { collection: 'contacts', key: { orgId: 1, accountId: 1, providerUserId: 1 }, options: { name: 'one_per_person', unique: true }, tenant: true },
+  { collection: 'social_posts', key: { orgId: 1, accountId: 1, providerPostId: 1 }, options: { name: 'one_per_post', unique: true }, tenant: true },
+  { collection: 'social_posts', key: { orgId: 1, accountId: 1, postedAt: -1 }, options: { name: 'org_account_newest' }, tenant: true },
   { collection: 'practice_outbox', key: { orgId: 1, accountId: 1, _id: -1 }, options: { name: 'org_account_newest' }, tenant: true },
 ]
 

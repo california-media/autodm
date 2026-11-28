@@ -21,7 +21,8 @@
     "./providers": "./src/providers/index.ts",
     "./accounts": "./src/accounts/index.ts",
     "./meta": "./src/meta/index.ts",
-    "./events": "./src/events/index.ts"
+    "./events": "./src/events/index.ts",
+    "./posts": "./src/posts/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

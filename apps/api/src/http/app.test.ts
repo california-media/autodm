@@ -36,7 +36,7 @@ function makeEnv(overrides: Record<string, string> = {}): Env {
 }
 
 function makeApp(overrides: Record<string, string> = {}) {
-  const queue = new InlineQueue(() => buildJobHandlers({ data }), { logger })
+  const queue = new InlineQueue(() => buildJobHandlers({ data, env: makeEnv(overrides) }), { logger })
   return { app: createApp({ env: makeEnv(overrides), logger, data, queue, auth }), queue }
 }
 

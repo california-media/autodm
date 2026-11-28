@@ -17,7 +17,7 @@ if (env.QUEUE_DRIVER !== 'inline') logger.warn('local server always uses the inl
 let handlers: JobHandlers = {}
 const queue = new InlineQueue(() => handlers, { logger })
 const deps = await buildDeps(env, logger, queue)
-handlers = buildJobHandlers(deps)
+handlers = buildJobHandlers({ data: deps.data, env })
 const app = createApp(deps)
 
 const server = serve({ fetch: app.fetch, port: PORT }, () => logger.info(`API listening on http://localhost:${PORT}`))

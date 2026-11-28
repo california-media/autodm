@@ -91,7 +91,7 @@ const getDeps = memoizeAsync(async () => {
         },
       }
     : {}
-  return { logger, handlers: buildJobHandlers({ data }), opts }
+  return { logger, handlers: buildJobHandlers({ data, env }), opts }
 })
 
 export const handler = createWorkerHandler(getDeps)

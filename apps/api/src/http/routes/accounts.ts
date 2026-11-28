@@ -73,10 +73,13 @@ export function accountRoutes(deps: AppDeps) {
       try {
         const provider = getProvider(deps.env, state.provider)
         const identity = await provider.exchangeCode({ code: c.req.query('code') ?? '', redirectUri: callbackUrl(state.provider) })
-        await completeConnect(
+        const { accountId } = await completeConnect(
           { data: deps.data, keyring, logger: c.get('logger') },
           { orgId: org._id, userId: session.user.id, provider: state.provider, identity },
         )
+        await deps.queue
+          .enqueue({ type: 'account.setup', payload: { orgId: org._id.toHexString(), accountId } })
+          .catch((err: unknown) => c.get('logger').warn({ err }, 'could not queue account setup'))
         return toAccounts('connected')
       } catch (err) {
         if (isAppError(err) && (err.code === 'account_in_use' || err.code === 'trial_already_used')) return toAccounts(err.code)
