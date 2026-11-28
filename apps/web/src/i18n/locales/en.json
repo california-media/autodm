@@ -46,5 +46,32 @@
     "light": "Light",
     "dark": "Dark",
     "system": "Match my device"
+  },
+  "common": {
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Changes saved",
+    "cancel": "Cancel",
+    "continue": "Continue",
+    "back": "Back",
+    "close": "Close",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "soon": "Soon",
+    "soonHint": "Arrives in a later update",
+    "optional": "optional",
+    "errorGeneric": "Something went wrong. Try again in a moment.",
+    "errorNetwork": "Can't reach AutoDM right now. Check your connection and try again."
+  },
+  "trial": {
+    "daysLeft_one": "{{count}} day left in your trial",
+    "daysLeft_other": "{{count}} days left in your trial",
+    "lastDay": "Last day of your trial",
+    "ended": "Your trial has ended"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "member": "Agent"
   }
 }
