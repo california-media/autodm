@@ -49,7 +49,7 @@ describe('ApiStack', () => {
     const fns = t.findResources('AWS::Lambda::Function', {
       Properties: { Handler: Match.stringLikeRegexp('handler$') },
     })
-    expect(Object.keys(fns)).toHaveLength(2)
+    expect(Object.keys(fns)).toHaveLength(3)
     for (const fn of Object.values(fns)) {
       expect(fn.Properties.Architectures).toEqual(['arm64'])
       expect(fn.Properties.Runtime).toBe('nodejs26.x')
@@ -130,6 +130,12 @@ describe('ApiStack', () => {
       Threshold: 0,
       ComparisonOperator: 'GreaterThanThreshold',
     })
+  })
+
+  it('runs a daily maintenance job (token renewal) on its own Lambda', () => {
+    const fns = t.findResources('AWS::Lambda::Function', { Properties: { Handler: Match.stringLikeRegexp('handler$') } })
+    expect(Object.keys(fns)).toHaveLength(3)
+    t.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 day)', State: 'ENABLED' })
   })
 
   it('never creates a VPC or NAT gateway (cost trap)', () => {

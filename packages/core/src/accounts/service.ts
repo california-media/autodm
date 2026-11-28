@@ -23,6 +23,7 @@ export type SocialAccountDoc = TenantDoc & {
   connectedAt: Date
   connectedBy: string
   updatedAt: Date
+  lastError?: string
 }
 
 interface TrialClaimDoc {

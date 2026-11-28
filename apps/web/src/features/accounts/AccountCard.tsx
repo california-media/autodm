@@ -12,11 +12,14 @@ export function AccountCard({
   account,
   canManage,
   onDisconnect,
+  onReconnect,
 }: {
   account: ConnectedAccount
   canManage: boolean
   onDisconnect: () => void
+  onReconnect?: () => void
 }) {
+  const needsReconnect = account.status === 'expired' || account.status === 'revoked'
   const { t } = useTranslation()
   return (
     <li className="rounded-xl border bg-card">
@@ -33,11 +36,19 @@ export function AccountCard({
           </p>
         </div>
         {canManage ? (
-          <Button variant="outline" size="sm" onClick={onDisconnect}>
-            {t('accounts.disconnect')}
-          </Button>
+          <div className="flex gap-2">
+            {needsReconnect && onReconnect ? (
+              <Button size="sm" onClick={onReconnect}>
+                {t('accounts.reconnect')}
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={onDisconnect}>
+              {t('accounts.disconnect')}
+            </Button>
+          </div>
         ) : null}
       </div>
+      {needsReconnect ? <p className="-mt-2 px-5 pb-4 text-sm text-muted-foreground">{t('accounts.expiredHint')}</p> : null}
       <details className="group border-t">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />

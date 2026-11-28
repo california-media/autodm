@@ -1,0 +1,58 @@
+import type { DataAccess } from '../data/access.ts'
+import type { ObjectId } from '../db/index.ts'
+import type { Env } from '../env.ts'
+import { ProviderError } from '../errors.ts'
+import type { Logger } from '../log.ts'
+import { getProvider } from '../providers/registry.ts'
+import type { SocialProvider } from '../providers/types.ts'
+import { decryptSecret, encryptSecret } from '../security/crypto.ts'
+import type { Keyring } from '../security/crypto.ts'
+import type { SocialAccountDoc } from './service.ts'
+
+const RENEW_WITHIN_MS = 10 * 86_400_000
+
+/**
+ * Daily: renew platform access keys that expire within 10 days. A platform refusal marks the account
+ * "Needs reconnecting"; temporary errors are retried the next day.
+ */
+export async function refreshExpiringTokens(
+  deps: { data: DataAccess; keyring: Keyring; env: Env; logger: Logger; providerFor?: (id: SocialAccountDoc['provider']) => SocialProvider },
+  now = new Date(),
+): Promise<{ refreshed: number; expired: number; skipped: number }> {
+  const providerFor = deps.providerFor ?? ((id) => getProvider(deps.env, id))
+  const db = await deps.data.db()
+  // Maintenance scan across workspaces: ids only; each update then goes through the workspace scope.
+  const due = await db
+    .collection<{ _id: ObjectId; orgId: ObjectId }>('social_accounts')
+    .find(
+      { status: 'active', tokenExpiresAt: { $ne: null, $lt: new Date(now.getTime() + RENEW_WITHIN_MS) } },
+      { projection: { _id: 1, orgId: 1 } },
+    )
+    .toArray()
+
+  const result = { refreshed: 0, expired: 0, skipped: 0 }
+  for (const ref of due) {
+    const accounts = deps.data.forOrg(ref.orgId).collection<SocialAccountDoc>('social_accounts')
+    const account = await accounts.findOne({ _id: ref._id })
+    if (!account) continue
+    try {
+      const fresh = await providerFor(account.provider).refreshAccessToken(decryptSecret(account.token, deps.keyring))
+      await accounts.updateOne(
+        { _id: account._id },
+        { $set: { token: encryptSecret(fresh.accessToken, deps.keyring), tokenExpiresAt: fresh.tokenExpiresAt, updatedAt: now } },
+      )
+      result.refreshed++
+    } catch (err) {
+      if (err instanceof ProviderError && err.retryable) {
+        deps.logger.warn({ err, accountId: account._id.toHexString() }, 'token refresh failed temporarily; will retry tomorrow')
+        result.skipped++
+        continue
+      }
+      const reason = err instanceof ProviderError ? err.providerCode : 'refresh_failed'
+      await accounts.updateOne({ _id: account._id }, { $set: { status: 'expired', lastError: reason, updatedAt: now } })
+      deps.logger.warn({ err, accountId: account._id.toHexString() }, 'access expired; the workspace must reconnect')
+      result.expired++
+    }
+  }
+  return result
+}

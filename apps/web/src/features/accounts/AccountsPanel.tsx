@@ -17,6 +17,8 @@ import {
 } from '../../components/ui/dialog.tsx'
 import { Skeleton } from '../../components/ui/skeleton.tsx'
 import { apiFetch } from '../../lib/api.ts'
+import { goTo } from '../../lib/navigate.ts'
+import { connectStartResponseSchema } from '@autodm/shared'
 import { accountsQuery, providersQuery } from '../../lib/workspace.ts'
 import { ProviderList } from '../onboarding/ConnectStep.tsx'
 import { AccountCard } from './AccountCard.tsx'
@@ -56,6 +58,15 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
   const [adding, setAdding] = useState(false)
   const [target, setTarget] = useState<ConnectedAccount | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  const reconnect = useMutation({
+    mutationFn: (account: ConnectedAccount) =>
+      apiFetch(`/v1/w/${slug}/accounts/connect`, connectStartResponseSchema, {
+        method: 'POST',
+        body: JSON.stringify({ provider: account.provider }),
+      }),
+    onSuccess: ({ url }) => goTo(url),
+  })
 
   const disconnect = useMutation({
     mutationFn: (account: ConnectedAccount) =>
@@ -112,7 +123,13 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
       {accounts.data && accounts.data.accounts.length > 0 ? (
         <ul className="grid gap-3">
           {accounts.data.accounts.map((a) => (
-            <AccountCard key={a.id} account={a} canManage={canManage} onDisconnect={() => setTarget(a)} />
+            <AccountCard
+              key={a.id}
+              account={a}
+              canManage={canManage}
+              onDisconnect={() => setTarget(a)}
+              onReconnect={() => reconnect.mutate(a)}
+            />
           ))}
         </ul>
       ) : null}

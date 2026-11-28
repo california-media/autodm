@@ -30,7 +30,24 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+const nav = vi.hoisted(() => ({ goTo: vi.fn() }))
+vi.mock('../../lib/navigate.ts', () => nav)
+
 describe('AccountsPanel', () => {
+  it('offers Reconnect for an account whose access expired', async () => {
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'POST') return json({ url: 'https://app.test/oauth/mock?state=S' })
+      return json({ accounts: [{ ...account, status: 'expired' }] })
+    })
+    const user = userEvent.setup()
+    await renderWithRouter(<AccountsPanel slug="maya" canManage />)
+    expect(await screen.findByText(en.accounts.status.expired)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: en.accounts.reconnect }))
+    await waitFor(() => expect(nav.goTo).toHaveBeenCalledWith('https://app.test/oauth/mock?state=S'))
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(post?.[1]?.body).toBe(JSON.stringify({ provider: 'mock' }))
+  })
+
   it('shows each account with its status and plain-language abilities', async () => {
     await renderWithRouter(<AccountsPanel slug="maya" canManage />)
     expect(await screen.findByText('@maya.bakes')).toBeVisible()

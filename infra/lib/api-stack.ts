@@ -5,6 +5,8 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager'
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront'
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins'
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch'
+import * as events from 'aws-cdk-lib/aws-events'
+import * as targets from 'aws-cdk-lib/aws-events-targets'
 import * as iam from 'aws-cdk-lib/aws-iam'
 import * as lambda from 'aws-cdk-lib/aws-lambda'
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources'
@@ -34,7 +36,7 @@ export interface ApiStackProps extends StackProps {
 }
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
-const handlerEntry = (name: 'api' | 'worker') =>
+const handlerEntry = (name: 'api' | 'worker' | 'cron') =>
   fileURLToPath(new URL(`../../apps/api/src/handlers/${name}.ts`, import.meta.url))
 
 const WORKER_TIMEOUT = Duration.seconds(60)
@@ -44,6 +46,7 @@ export class ApiStack extends Stack {
   readonly dlq: sqs.Queue
   readonly apiFunction: nodejs.NodejsFunction
   readonly workerFunction: nodejs.NodejsFunction
+  readonly cronFunction: nodejs.NodejsFunction
   readonly distribution: cloudfront.Distribution
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -85,8 +88,9 @@ export class ApiStack extends Stack {
     // An empty COOKIE_DOMAIN would fail env validation at cold start, so omit it entirely when unset.
     if (props.cookieDomain) environment.COOKIE_DOMAIN = props.cookieDomain
 
-    const fn = (name: 'api' | 'worker', memorySize: number, timeout: Duration) =>
-      new nodejs.NodejsFunction(this, `${name === 'api' ? 'Api' : 'Worker'}Function`, {
+    const label = (name: 'api' | 'worker' | 'cron') => name.charAt(0).toUpperCase() + name.slice(1)
+    const fn = (name: 'api' | 'worker' | 'cron', memorySize: number, timeout: Duration) =>
+      new nodejs.NodejsFunction(this, `${label(name)}Function`, {
         entry: handlerEntry(name),
         handler: 'handler',
         runtime: lambda.Runtime.NODEJS_26_X,
@@ -96,7 +100,7 @@ export class ApiStack extends Stack {
         environment,
         projectRoot: repoRoot,
         depsLockFilePath: `${repoRoot}package-lock.json`,
-        logGroup: new logs.LogGroup(this, `${name === 'api' ? 'Api' : 'Worker'}Logs`, {
+        logGroup: new logs.LogGroup(this, `${label(name)}Logs`, {
           retention: logs.RetentionDays.ONE_MONTH,
         }),
         bundling: {
@@ -112,6 +116,12 @@ export class ApiStack extends Stack {
 
     this.apiFunction = fn('api', 512, Duration.seconds(29))
     this.workerFunction = fn('worker', 1024, WORKER_TIMEOUT)
+    this.cronFunction = fn('cron', 512, Duration.minutes(5))
+    new events.Rule(this, 'DailyMaintenance', {
+      description: 'Daily maintenance: renew platform access keys before they expire',
+      schedule: events.Schedule.rate(Duration.days(1)),
+      targets: [new targets.LambdaFunction(this.cronFunction)],
+    })
 
     const readOwnParameters = new iam.PolicyStatement({
       actions: ['ssm:GetParametersByPath'],
@@ -122,6 +132,7 @@ export class ApiStack extends Stack {
     })
     this.apiFunction.addToRolePolicy(readOwnParameters)
     this.workerFunction.addToRolePolicy(readOwnParameters)
+    this.cronFunction.addToRolePolicy(readOwnParameters)
     this.queue.grantSendMessages(this.apiFunction)
 
     this.workerFunction.addEventSource(

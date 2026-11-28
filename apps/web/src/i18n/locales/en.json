@@ -270,7 +270,9 @@
       "invalid_state": "That link expired. Try connecting again.",
       "not_found": "You no longer have access to that workspace.",
       "failed": "Connecting didn't work. Try again in a moment."
-    }
+    },
+    "reconnect": "Reconnect",
+    "expiredHint": "AutoDM can no longer reach this account. Reconnect it to keep replying."
   },
   "settings": {
     "title": "Settings",
