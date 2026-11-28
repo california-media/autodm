@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { simpleAutomationSchema } from './schema.ts'
+import { sampleForm } from './fixtures.ts'
+import { summarizeTrigger } from './summary.ts'
+
+const issues = (form: unknown) => {
+  const r = simpleAutomationSchema.safeParse(form)
+  return r.success ? [] : r.error.issues.map((i) => i.path.join('.'))
+}
+
+describe('simple automation form', () => {
+  it('accepts a complete form', () => {
+    expect(issues(sampleForm())).toEqual([])
+  })
+
+  it('needs at least one action', () => {
+    const form = sampleForm({ publicReply: { enabled: false, variants: [''] }, dm: { ...sampleForm().dm, enabled: false } })
+    expect(issues(form)).toContain('publicReply')
+  })
+
+  it('needs a private message for the follower check', () => {
+    const form = sampleForm({ dm: { ...sampleForm().dm, enabled: false }, followGate: { ...sampleForm().followGate, enabled: true } })
+    expect(issues(form)).toContain('followGate.enabled')
+  })
+
+  it('needs words unless any comment is chosen', () => {
+    expect(issues(sampleForm({ keywords: { ...sampleForm().keywords, include: [] } }))).toContain('keywords.include')
+    expect(issues(sampleForm({ keywords: { ...sampleForm().keywords, include: [], anyComment: true } }))).toEqual([])
+  })
+
+  it('checks the content of enabled sections only', () => {
+    expect(issues(sampleForm({ publicReply: { enabled: true, variants: [''] } }))).toContain('publicReply.variants.0')
+    expect(issues(sampleForm({ publicReply: { enabled: true, variants: ['a', 'b', 'c', 'd', 'e', 'f'] } }))).toContain('publicReply.variants')
+    expect(issues(sampleForm({ publicReply: { enabled: false, variants: [''] } }))).toEqual([])
+    expect(issues(sampleForm({ dm: { enabled: true, text: 'x', link: { label: 'Go', url: 'http://insecure.example' } } }))).toContain('dm.link.url')
+  })
+
+  it('limits picked posts to 1–20', () => {
+    expect(issues(sampleForm({ posts: { kind: 'selected', postIds: [] } }))).toContain('posts.postIds')
+    expect(issues(sampleForm({ posts: { kind: 'selected', postIds: ['p1'] } }))).toEqual([])
+  })
+
+  it('summarises the trigger for list views', () => {
+    expect(summarizeTrigger(sampleForm())).toEqual({ anyComment: false, keywords: ['PRICE'], posts: 'all' })
+    expect(summarizeTrigger(sampleForm({ posts: { kind: 'selected', postIds: ['a', 'b'] } })).posts).toBe(2)
+  })
+})
