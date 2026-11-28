@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+.data
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage
+cdk.out
+playwright-report
+test-results
+.superpowers
+.vscode/*
+!.vscode/extensions.json
+.idea
