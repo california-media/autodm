@@ -37,7 +37,7 @@ function SettingsPage() {
           ))}
         </TabsList>
         <TabsContent value="workspace">
-          <WorkspaceSettings key={`${workspace.name}|${workspace.timezone}`} workspace={workspace} />
+          <WorkspaceSettings key={workspace.slug} workspace={workspace} />
         </TabsContent>
         <TabsContent value="security">
           <SecuritySettings />
