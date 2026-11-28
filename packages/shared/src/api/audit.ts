@@ -5,6 +5,11 @@ export const AUDIT_ACTIONS = [
   'workspace.updated',
   'account.connected',
   'account.disconnected',
+  'automation.created',
+  'automation.activated',
+  'automation.paused',
+  'automation.resumed',
+  'automation.archived',
 ] as const
 
 export const auditEntrySchema = z.object({

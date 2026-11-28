@@ -58,6 +58,19 @@ export const INDEXES: IndexSpec[] = [
   { collection: 'social_posts', key: { orgId: 1, accountId: 1, providerPostId: 1 }, options: { name: 'one_per_post', unique: true }, tenant: true },
   { collection: 'social_posts', key: { orgId: 1, accountId: 1, postedAt: -1 }, options: { name: 'org_account_newest' }, tenant: true },
   { collection: 'practice_outbox', key: { orgId: 1, accountId: 1, _id: -1 }, options: { name: 'org_account_newest' }, tenant: true },
+  {
+    collection: 'automations',
+    key: { orgId: 1, 'trigger.accountId': 1, status: 1, createdAt: 1 },
+    options: { name: 'live_by_account' },
+    tenant: true,
+  },
+  { collection: 'automations', key: { orgId: 1, status: 1, createdAt: 1 }, options: { name: 'org_status' }, tenant: true },
+  {
+    collection: 'automation_versions',
+    key: { orgId: 1, automationId: 1, n: 1 },
+    options: { name: 'one_per_version', unique: true },
+    tenant: true,
+  },
 ]
 
 export function assertTenantIndexes(specs: IndexSpec[]): void {

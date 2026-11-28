@@ -109,14 +109,20 @@ export async function updateWorkspace(data: DataAccess, orgId: ObjectId, patch: 
 }
 
 export async function getOverview(data: DataAccess, m: Membership, now = new Date()): Promise<Overview> {
-  const accounts = await data.forOrg(m.orgId).collection('social_accounts').countDocuments({ status: 'active' })
+  const scope = data.forOrg(m.orgId)
+  const [accounts, created, active, runs] = await Promise.all([
+    scope.collection('social_accounts').countDocuments({ status: 'active' }),
+    scope.collection('automations').countDocuments({ status: { $ne: 'archived' } }),
+    scope.collection('automations').countDocuments({ status: 'active' }),
+    scope.collection('automation_runs').countDocuments({}),
+  ])
   return {
     checklist: {
       accountConnected: accounts > 0,
-      // Automations arrive in Phase 4; until then none can exist.
-      automationCreated: false,
-      automationTested: false,
-      automationActive: false,
+      automationCreated: created > 0,
+      // Any run counts: a practice comment that started one is exactly the test this step asks for.
+      automationTested: runs > 0,
+      automationActive: active > 0,
     },
     trial: trialStatus(m.trialEndsAt, now),
     accounts,

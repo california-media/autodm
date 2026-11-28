@@ -13,7 +13,8 @@ function useSentence() {
   return (e: AuditEntry) => {
     const actor = e.actor.name ?? (e.actor.id ? t('settings.activity.someone') : t('settings.activity.system'))
     const username = typeof e.meta.username === 'string' ? e.meta.username : ''
-    return t(`settings.activity.actions.${e.action}`, { actor, username })
+    const name = typeof e.meta.name === 'string' ? e.meta.name : ''
+    return t(`settings.activity.actions.${e.action}`, { actor, username, name })
   }
 }
 

@@ -334,7 +334,12 @@
         "workspace.created": "{{actor}} created the workspace",
         "workspace.updated": "{{actor}} changed workspace settings",
         "account.connected": "{{actor}} connected @{{username}}",
-        "account.disconnected": "{{actor}} disconnected @{{username}}"
+        "account.disconnected": "{{actor}} disconnected @{{username}}",
+        "automation.created": "{{actor}} created the automation “{{name}}”",
+        "automation.activated": "{{actor}} turned on “{{name}}”",
+        "automation.paused": "{{actor}} paused “{{name}}”",
+        "automation.resumed": "{{actor}} resumed “{{name}}”",
+        "automation.archived": "{{actor}} deleted “{{name}}”"
       }
     }
   },
