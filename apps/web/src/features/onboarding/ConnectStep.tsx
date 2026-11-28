@@ -1,0 +1,69 @@
+import { connectStartResponseSchema } from '@autodm/shared'
+import type { ProviderCatalog } from '@autodm/shared'
+import { AtSign } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../../components/ui/button.tsx'
+import { apiFetch } from '../../lib/api.ts'
+import { goTo } from '../../lib/navigate.ts'
+import { FormError } from '../auth/FormError.tsx'
+
+type Provider = ProviderCatalog['providers'][number]
+
+/** Lists platforms; available ones start the OAuth flow, the rest say why they can't yet. */
+export function ProviderList({ slug, providers }: { slug: string; providers: Provider[] }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const connect = async (provider: Provider['id']) => {
+    setBusy(provider)
+    setError(null)
+    try {
+      const { url } = await apiFetch(`/v1/w/${slug}/accounts/connect`, connectStartResponseSchema, {
+        method: 'POST',
+        body: JSON.stringify({ provider }),
+      })
+      goTo(url)
+    } catch {
+      setBusy(null)
+      setError(t('common.errorGeneric'))
+    }
+  }
+
+  return (
+    <div className="grid gap-3">
+      <ul className="grid gap-2">
+        {providers.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+            <span className="grid size-9 place-items-center rounded-lg bg-accent text-primary">
+              <AtSign className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{p.name}</p>
+              {!p.available ? <p className="text-xs text-muted-foreground">{p.reason ?? t('onboarding.connect.unavailable')}</p> : null}
+            </div>
+            {p.available ? (
+              <Button size="sm" disabled={busy !== null} onClick={() => void connect(p.id)}>
+                {t('onboarding.connect.connect')}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <FormError message={error} />
+    </div>
+  )
+}
+
+export function ConnectStep({ slug, providers, onSkip }: { slug: string; providers: Provider[]; onSkip: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="grid gap-6">
+      <ProviderList slug={slug} providers={providers} />
+      <Button variant="ghost" onClick={onSkip}>
+        {t('onboarding.connect.skip')}
+      </Button>
+    </div>
+  )
+}

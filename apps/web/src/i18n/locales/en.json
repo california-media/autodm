@@ -254,5 +254,41 @@
       "timezone": "Time zone",
       "readOnly": "Only owners and admins can change workspace settings."
     }
+  },
+  "onboarding": {
+    "progress": "Step {{step}} of 2",
+    "workspace": {
+      "title": "Name your workspace",
+      "body": "Usually your business or brand name. You can change it later.",
+      "name": "Workspace name",
+      "namePlaceholder": "Maya Bakes",
+      "timezone": "Time zone",
+      "timezoneHint": "Used for schedules and business hours.",
+      "submit": "Create workspace"
+    },
+    "connect": {
+      "title": "Connect Instagram",
+      "body": "Connect the account whose comments AutoDM should reply to. You stay in control: nothing is sent until you turn an automation on.",
+      "connect": "Connect",
+      "skip": "Skip for now",
+      "unavailable": "Not available yet",
+      "loadError": "Couldn't load the list of platforms. You can connect an account later from Connected accounts."
+    }
+  },
+  "mockConsent": {
+    "title": "Test Instagram would like to connect to AutoDM",
+    "banner": "Practice account for testing. Nothing is sent to Instagram.",
+    "username": "Practice username",
+    "usernameHint": "3–30 lowercase letters, numbers, dots or underscores.",
+    "usernameInvalid": "Use 3–30 lowercase letters, numbers, dots or underscores.",
+    "permissionsTitle": "AutoDM will be able to:",
+    "permissions": [
+      "Read comments on your posts and Reels",
+      "Reply to comments for you",
+      "Send private messages to people who comment"
+    ],
+    "allow": "Allow",
+    "cancel": "Cancel",
+    "invalidLink": "This connection link is invalid. Go back to AutoDM and try again."
   }
 }

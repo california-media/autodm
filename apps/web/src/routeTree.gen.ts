@@ -18,8 +18,10 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SpikeRouteImport } from './routes/spike'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as DevDesignRouteImport } from './routes/dev/design'
 import { Route as DevMailboxRouteImport } from './routes/dev/mailbox'
+import { Route as OauthMockRouteImport } from './routes/oauth/mock'
 import { Route as WWorkspaceRouteRouteImport } from './routes/w/$workspace/route'
 import { Route as WWorkspaceIndexRouteImport } from './routes/w/$workspace/index'
 import { Route as WWorkspaceAccountsRouteImport } from './routes/w/$workspace/accounts'
@@ -70,6 +72,11 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevDesignRoute = DevDesignRouteImport.update({
   id: '/dev/design',
   path: '/dev/design',
@@ -78,6 +85,11 @@ const DevDesignRoute = DevDesignRouteImport.update({
 const DevMailboxRoute = DevMailboxRouteImport.update({
   id: '/dev/mailbox',
   path: '/dev/mailbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthMockRoute = OauthMockRouteImport.update({
+  id: '/oauth/mock',
+  path: '/oauth/mock',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WWorkspaceRouteRoute = WWorkspaceRouteRouteImport.update({
@@ -111,9 +123,11 @@ export interface FileRoutesByFullPath {
   '/spike': typeof SpikeRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/welcome': typeof WelcomeRoute
   '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/oauth/mock': typeof OauthMockRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
@@ -128,8 +142,10 @@ export interface FileRoutesByTo {
   '/spike': typeof SpikeRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/welcome': typeof WelcomeRoute
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/oauth/mock': typeof OauthMockRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace': typeof WWorkspaceIndexRoute
@@ -145,9 +161,11 @@ export interface FileRoutesById {
   '/spike': typeof SpikeRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/welcome': typeof WelcomeRoute
   '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/oauth/mock': typeof OauthMockRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
@@ -164,9 +182,11 @@ export interface FileRouteTypes {
     | '/spike'
     | '/two-factor'
     | '/verify-email'
+    | '/welcome'
     | '/w/$workspace'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/oauth/mock'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
@@ -181,8 +201,10 @@ export interface FileRouteTypes {
     | '/spike'
     | '/two-factor'
     | '/verify-email'
+    | '/welcome'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/oauth/mock'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace'
@@ -197,9 +219,11 @@ export interface FileRouteTypes {
     | '/spike'
     | '/two-factor'
     | '/verify-email'
+    | '/welcome'
     | '/w/$workspace'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/oauth/mock'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
@@ -215,9 +239,11 @@ export interface RootRouteChildren {
   SpikeRoute: typeof SpikeRoute
   TwoFactorRoute: typeof TwoFactorRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  WelcomeRoute: typeof WelcomeRoute
   WWorkspaceRouteRoute: typeof WWorkspaceRouteRouteWithChildren
   DevDesignRoute: typeof DevDesignRoute
   DevMailboxRoute: typeof DevMailboxRoute
+  OauthMockRoute: typeof OauthMockRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -285,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/design': {
       id: '/dev/design'
       path: '/dev/design'
@@ -297,6 +330,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/mailbox'
       fullPath: '/dev/mailbox'
       preLoaderRoute: typeof DevMailboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/mock': {
+      id: '/oauth/mock'
+      path: '/oauth/mock'
+      fullPath: '/oauth/mock'
+      preLoaderRoute: typeof OauthMockRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/w/$workspace': {
@@ -356,9 +396,11 @@ const rootRouteChildren: RootRouteChildren = {
   SpikeRoute: SpikeRoute,
   TwoFactorRoute: TwoFactorRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  WelcomeRoute: WelcomeRoute,
   WWorkspaceRouteRoute: WWorkspaceRouteRouteWithChildren,
   DevDesignRoute: DevDesignRoute,
   DevMailboxRoute: DevMailboxRoute,
+  OauthMockRoute: OauthMockRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
