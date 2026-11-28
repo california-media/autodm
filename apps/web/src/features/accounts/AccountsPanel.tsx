@@ -125,6 +125,7 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
           {accounts.data.accounts.map((a) => (
             <AccountCard
               key={a.id}
+              slug={slug}
               account={a}
               canManage={canManage}
               onDisconnect={() => setTarget(a)}

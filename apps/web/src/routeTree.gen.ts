@@ -30,6 +30,7 @@ import { Route as WWorkspaceRouteRouteImport } from './routes/w/$workspace/route
 import { Route as WWorkspaceIndexRouteImport } from './routes/w/$workspace/index'
 import { Route as WWorkspaceAccountsRouteImport } from './routes/w/$workspace/accounts'
 import { Route as WWorkspaceSettingsRouteImport } from './routes/w/$workspace/settings'
+import { Route as WWorkspaceAccountsAccountIdRouteImport } from './routes/w/$workspace/accounts_.$accountId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,12 @@ const WWorkspaceSettingsRoute = WWorkspaceSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => WWorkspaceRouteRoute,
 } as any)
+const WWorkspaceAccountsAccountIdRoute =
+  WWorkspaceAccountsAccountIdRouteImport.update({
+    id: '/accounts_/$accountId',
+    path: '/accounts/$accountId',
+    getParentRoute: () => WWorkspaceRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
+  '/w/$workspace/accounts/$accountId': typeof WWorkspaceAccountsAccountIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -181,6 +189,7 @@ export interface FileRoutesByTo {
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace': typeof WWorkspaceIndexRoute
+  '/w/$workspace/accounts/$accountId': typeof WWorkspaceAccountsAccountIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -205,6 +214,7 @@ export interface FileRoutesById {
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
+  '/w/$workspace/accounts_/$accountId': typeof WWorkspaceAccountsAccountIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
+    | '/w/$workspace/accounts/$accountId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace'
+    | '/w/$workspace/accounts/$accountId'
   id:
     | '__root__'
     | '/'
@@ -275,6 +287,7 @@ export interface FileRouteTypes {
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
+    | '/w/$workspace/accounts_/$accountId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -447,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceSettingsRouteImport
       parentRoute: typeof WWorkspaceRouteRoute
     }
+    '/w/$workspace/accounts_/$accountId': {
+      id: '/w/$workspace/accounts_/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/w/$workspace/accounts/$accountId'
+      preLoaderRoute: typeof WWorkspaceAccountsAccountIdRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
   }
 }
 
@@ -454,12 +474,14 @@ interface WWorkspaceRouteRouteChildren {
   WWorkspaceAccountsRoute: typeof WWorkspaceAccountsRoute
   WWorkspaceSettingsRoute: typeof WWorkspaceSettingsRoute
   WWorkspaceIndexRoute: typeof WWorkspaceIndexRoute
+  WWorkspaceAccountsAccountIdRoute: typeof WWorkspaceAccountsAccountIdRoute
 }
 
 const WWorkspaceRouteRouteChildren: WWorkspaceRouteRouteChildren = {
   WWorkspaceAccountsRoute: WWorkspaceAccountsRoute,
   WWorkspaceSettingsRoute: WWorkspaceSettingsRoute,
   WWorkspaceIndexRoute: WWorkspaceIndexRoute,
+  WWorkspaceAccountsAccountIdRoute: WWorkspaceAccountsAccountIdRoute,
 }
 
 const WWorkspaceRouteRouteWithChildren = WWorkspaceRouteRoute._addFileChildren(

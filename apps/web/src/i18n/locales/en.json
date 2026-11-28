@@ -387,5 +387,43 @@
     "follow_status": "Check if someone follows you, after they message you",
     "read_receipts": "See when messages are read",
     "delivery_receipts": "See when messages are delivered"
+  },
+  "accountDetail": {
+    "back": "Connected accounts",
+    "open": "Open",
+    "refreshPosts": "Refresh posts",
+    "posts": {
+      "title": "Posts and Reels",
+      "empty": "No posts found yet.",
+      "reel": "Reel",
+      "post": "Post",
+      "video": "Video",
+      "story": "Story"
+    },
+    "comments": {
+      "title": "Recent comments",
+      "empty": "No comments yet. New comments appear here within seconds.",
+      "you": "You",
+      "on": "on {{post}}"
+    },
+    "practice": {
+      "title": "Try it: send a test comment",
+      "body": "Pretend to be a follower and comment on one of your posts. The comment goes through the same steps a real Instagram comment would.",
+      "username": "Comment as",
+      "post": "On post",
+      "text": "Comment",
+      "send": "Send test comment",
+      "sent": "Comment sent. It shows up below in a moment."
+    },
+    "outbox": {
+      "title": "Messages AutoDM sent (practice)",
+      "body": "With the practice account, replies appear here instead of on Instagram.",
+      "empty": "Nothing yet. Once an automation is on, its replies appear here.",
+      "kinds": {
+        "public_reply": "Public reply",
+        "private_reply": "Private reply",
+        "dm": "Message"
+      }
+    }
   }
 }

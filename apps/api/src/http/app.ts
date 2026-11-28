@@ -6,6 +6,7 @@ import { requireJsonBody } from './middleware/json-body.ts'
 import { onError, onNotFound } from './middleware/errors.ts'
 import { originVerify } from './middleware/origin-verify.ts'
 import { requestId } from './middleware/request-id.ts'
+import { accountDetailRoutes } from './routes/account-detail.ts'
 import { accountRoutes } from './routes/accounts.ts'
 import { auditRoutes } from './routes/audit.ts'
 import { metaRoutes } from './routes/meta.ts'
@@ -36,6 +37,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', workspaceRoutes(deps))
   app.route('/v1', auditRoutes(deps))
   app.route('/v1', accountRoutes(deps))
+  app.route('/v1', accountDetailRoutes(deps))
   if (deps.env.META_APP_SECRET) app.route('/meta', metaRoutes(deps, deps.env.META_APP_SECRET))
   app.route('/webhooks', webhookRoutes(deps))
   if (deps.env.MAIL_DRIVER === 'dev') app.route('/v1/dev', devMailboxRoutes(deps))

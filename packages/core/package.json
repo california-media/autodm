@@ -22,7 +22,8 @@
     "./accounts": "./src/accounts/index.ts",
     "./meta": "./src/meta/index.ts",
     "./events": "./src/events/index.ts",
-    "./posts": "./src/posts/index.ts"
+    "./posts": "./src/posts/index.ts",
+    "./practice": "./src/practice/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

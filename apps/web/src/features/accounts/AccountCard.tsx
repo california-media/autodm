@@ -1,19 +1,22 @@
 import type { ConnectedAccount } from '@autodm/shared'
 import { Check, ChevronDown } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '../../components/ui/avatar.tsx'
 import { Badge } from '../../components/ui/badge.tsx'
-import { Button } from '../../components/ui/button.tsx'
+import { Button, buttonVariants } from '../../components/ui/button.tsx'
 import { formatDate } from '../../lib/format.ts'
 
 const STATUS_VARIANT = { active: 'success', expired: 'warning', revoked: 'destructive', error: 'destructive' } as const
 
 export function AccountCard({
+  slug,
   account,
   canManage,
   onDisconnect,
   onReconnect,
 }: {
+  slug: string
   account: ConnectedAccount
   canManage: boolean
   onDisconnect: () => void
@@ -35,6 +38,13 @@ export function AccountCard({
             {t('accounts.connectedOn', { date: formatDate(account.connectedAt) })}
           </p>
         </div>
+        <Link
+          to="/w/$workspace/accounts/$accountId"
+          params={{ workspace: slug, accountId: account.id }}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          {t('accountDetail.open')}
+        </Link>
         {canManage ? (
           <div className="flex gap-2">
             {needsReconnect && onReconnect ? (

@@ -3,3 +3,4 @@ export { completeConnect, disconnectAccount, listAccounts, toConnectedAccount } 
 export type { AccountsDeps, SocialAccountDoc } from './service.ts'
 export { setupConnectedAccount } from './setup.ts'
 export { refreshExpiringTokens } from './refresh.ts'
+export { findAccount, getAccountDetail } from './detail.ts'
