@@ -34,7 +34,11 @@
       "link": "yourshop.com/prices",
       "sent": "Sent automatically"
     },
-    "footer": "© {{year}} AutoDM"
+    "footer": "© {{year}} AutoDM",
+    "signIn": "Sign in",
+    "createAccount": "Create account",
+    "cta": "Start your free trial",
+    "ctaNote": "14 days free. No card needed."
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -73,5 +77,92 @@
     "owner": "Owner",
     "admin": "Admin",
     "member": "Agent"
+  },
+  "auth": {
+    "showcase": "Replies go out in seconds, in your voice, while you get on with your day.",
+    "fields": {
+      "name": "Your name",
+      "email": "Email",
+      "password": "Password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "code": "6-digit code",
+      "backupCode": "Backup code"
+    },
+    "hints": {
+      "password": "At least 10 characters. A short sentence works well.",
+      "code": "Open your authenticator app and enter the code for AutoDM."
+    },
+    "signUp": {
+      "title": "Create your AutoDM account",
+      "subtitle": "Free for 14 days. No card needed.",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "signInLink": "Sign in",
+      "terms": "By creating an account you agree to the terms and privacy policy."
+    },
+    "signIn": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to your AutoDM workspace.",
+      "submit": "Sign in",
+      "forgot": "Forgot password?",
+      "noAccount": "New to AutoDM?",
+      "signUpLink": "Create an account"
+    },
+    "google": "Continue with Google",
+    "or": "or",
+    "verify": {
+      "title": "Check your inbox",
+      "body": "We sent a link to {{email}}. Open it to confirm your email and continue.",
+      "bodyNoEmail": "We sent you a link. Open it to confirm your email and continue.",
+      "resend": "Send the link again",
+      "resendIn": "Send again in {{seconds}}s",
+      "resent": "Sent. Check your inbox again.",
+      "devInbox": "Open the test inbox",
+      "devHint": "Testing on this computer? Emails go to the test inbox instead of a real mailbox.",
+      "wrongEmail": "Wrong email?",
+      "startOver": "Start over"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your email and we'll send you a link to choose a new password.",
+      "submit": "Send reset link",
+      "sent": "If an account exists for that email, a reset link is on its way. It expires in 1 hour.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "submit": "Save new password",
+      "done": "Password changed. Sign in with your new password.",
+      "missingToken": "This reset link is incomplete. Request a new one."
+    },
+    "twoFactor": {
+      "title": "Two-step sign-in",
+      "subtitle": "Enter the code from your authenticator app.",
+      "submit": "Verify",
+      "useBackup": "Use a backup code instead",
+      "useApp": "Use your authenticator app instead"
+    },
+    "errors": {
+      "required": "This field is required",
+      "emailInvalid": "Enter an email address like name@example.com",
+      "passwordTooShort": "Use at least 10 characters",
+      "passwordsDontMatch": "The passwords don't match",
+      "nameRequired": "Enter your name",
+      "invalidCredentials": "That email or password isn't right. Try again or reset your password.",
+      "notVerified": "Confirm your email first. We can send the link again.",
+      "emailTaken": "An account with this email already exists. Sign in instead.",
+      "resetExpired": "This reset link has expired. Request a new one.",
+      "codeInvalid": "That code didn't work. Check your app and try again.",
+      "tooMany": "Too many attempts. Wait a minute and try again."
+    }
+  },
+  "devMailbox": {
+    "title": "Test inbox",
+    "subtitle": "Emails AutoDM sent while running on this computer. Nothing here leaves your machine.",
+    "empty": "No emails yet. Sign up to receive a confirmation email.",
+    "open": "Open link",
+    "refresh": "Refresh",
+    "to": "To"
   }
 }

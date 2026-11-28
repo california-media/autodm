@@ -1,5 +1,6 @@
 import { MessageCircleReply, PenLine, UserCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { buttonVariants } from '../../components/ui/button.tsx'
 import { ConversationScene } from '../ConversationScene.tsx'
 import { Wordmark } from '../Wordmark.tsx'
 
@@ -14,10 +15,18 @@ export function LandingPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center px-6 py-6">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-6">
         <a href="/" aria-label={t('app.home')} className="rounded-md">
           <Wordmark label={t('app.name')} />
         </a>
+        <nav className="flex items-center gap-2">
+          <a href="/sign-in" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            {t('landing.signIn')}
+          </a>
+          <a href="/sign-up" className={buttonVariants({ size: 'sm' })}>
+            {t('landing.createAccount')}
+          </a>
+        </nav>
       </header>
 
       <main className="flex-1">
@@ -29,10 +38,12 @@ export function LandingPage() {
             <p className="mt-6 max-w-[33rem] text-lg leading-relaxed text-pretty text-muted-foreground">
               {t('landing.subtitle')}
             </p>
-            <p className="mt-9 inline-flex items-center gap-2.5 rounded-full border bg-card px-3.5 py-1.5 text-sm font-medium">
-              <span aria-hidden className="size-2 rounded-full bg-success" />
-              {t('landing.status')}
-            </p>
+            <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <a href="/sign-up" className={buttonVariants({ size: 'lg' })}>
+                {t('landing.cta')}
+              </a>
+              <p className="text-sm text-muted-foreground">{t('landing.ctaNote')}</p>
+            </div>
           </div>
           <ConversationScene />
         </section>
