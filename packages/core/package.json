@@ -14,10 +14,15 @@
     "./testing": "./src/testing/mongo.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "db:indexes": "node --env-file-if-exists=../../.env.local --import tsx src/db/ensure-indexes.cli.ts"
   },
   "dependencies": {
+    "mongodb": "^7.9.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0"
   }
 }
