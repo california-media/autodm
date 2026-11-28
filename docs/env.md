@@ -1,0 +1,56 @@
+# Environment variables
+
+The API validates its environment at startup (`packages/core/src/env.ts`). Anything missing or malformed stops the process with a message naming the variable and the reason. Values are never printed.
+
+A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code validates is missing from this page.
+
+## API and worker (`apps/api`)
+
+| Variable | Required | Default | Example | Where it is set |
+|---|---|---|---|---|
+| `NODE_ENV` | no | `development` | `production` | `.env.local`; Lambda env (CDK sets `production`) |
+| `STAGE` | no | `local` | `dev`, `prod` | `.env.local`; Lambda env (CDK) |
+| `APP_VERSION` | no | `0.0.0-dev` | `2026.11.28-7d2e005` | Lambda env (CI, later) |
+| `APP_ORIGIN` | yes | — | `https://app.example.com` | `.env.local`; Lambda env (CDK) |
+| `API_ORIGIN` | yes | — | `https://api.example.com` | `.env.local`; Lambda env (CDK) |
+| `COOKIE_DOMAIN` | no; set it on deployed stages | unset (host-only cookies) | `.example.com` (leading dot required) | Lambda env (CDK) |
+| `MONGODB_URI` | yes | — | `mongodb+srv://user:pass@cluster/...` | `.env.local`; **SSM** `/autodm/<stage>/MONGODB_URI` |
+| `MONGODB_DB` | no | `autodm` | `autodm_dev` | `.env.local`; SSM `/autodm/<stage>/MONGODB_DB` |
+| `LOG_LEVEL` | no | `info` | `debug` | `.env.local`; Lambda env |
+| `QUEUE_DRIVER` | no | `inline` | `sqs` | `.env.local`; Lambda env (CDK sets `sqs`) |
+| `SQS_QUEUE_URL` | when `QUEUE_DRIVER=sqs` | — | `https://sqs.eu-central-1.amazonaws.com/123/AutoDm-dev-Api-Jobs` | Lambda env (CDK) |
+| `ORIGIN_VERIFY_SECRET` | when `STAGE` is `dev` or `prod` | — | 32+ random characters | Lambda env (CDK, from the deploy-time variable below) |
+| `ENABLE_SPIKE_ROUTES` | no | `false` | `true` | `.env.local`; Lambda env (CDK) |
+
+### Lambda-only
+
+| Variable | Purpose |
+|---|---|
+| `SSM_PARAMETER_PREFIX` | Set by CDK to `/autodm/<stage>/`. At cold start every SSM parameter under that path is loaded (decrypted) and overrides the plain env, one parameter per variable name. |
+
+### Local-only
+
+| Variable | Purpose |
+|---|---|
+| `DEV_MONGO_PORT` | Port for `npm run dev:mongo` (default `27018`, so it never clashes with a MongoDB already on 27017). |
+| `TEST_MONGODB_URI` | Set automatically by the test setup; don't set it by hand. |
+
+## Website (`apps/web`, baked in at build time)
+
+| Variable | Required | Example | Purpose |
+|---|---|---|---|
+| `VITE_API_URL` | yes for `npm run build` | `https://api.example.com` | API base URL for the app, and the `connect-src` of the Content-Security-Policy in the generated `.htaccess`. |
+| `VITE_ENABLE_SPIKE` | no | `true` | Includes the `/spike` deploy-check page. Leave unset in production. |
+
+## Deploy time (`infra`, read by `cdk synth` / `cdk deploy`)
+
+| Variable | Required | Example | Purpose |
+|---|---|---|---|
+| `STAGE` | yes | `dev` | Stack name `AutoDm-<stage>-Api` and SSM path. |
+| `APP_ORIGIN` / `API_ORIGIN` | yes | see above | Passed to the Lambdas. |
+| `COOKIE_DOMAIN` | no | `.example.com` | Passed to the Lambdas only when set. |
+| `ORIGIN_VERIFY_SECRET` | yes, ≥ 32 chars | `openssl rand -hex 24` | CloudFront adds it as the `x-origin-verify` header; the API rejects requests without it. Keep it in your CI secret store. |
+| `API_DOMAIN_NAME` | no | `api.example.com` | Custom domain on CloudFront (needs the certificate below). |
+| `API_CERTIFICATE_ARN` | with `API_DOMAIN_NAME` | `arn:aws:acm:us-east-1:...` | ACM certificate **in us-east-1** (CloudFront requirement). |
+| `ENABLE_SPIKE_ROUTES` | no | `true` | Turns on the `/v1/spike/*` endpoints. |
+| `CDK_DEFAULT_ACCOUNT` / `CDK_DEFAULT_REGION` | set by the AWS CLI profile | `eu-central-1` | Target account and region. |

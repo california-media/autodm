@@ -1,0 +1,83 @@
+# Deployment
+
+Two pieces, one domain:
+
+| Piece | Host | Address |
+|---|---|---|
+| Website (`apps/web/dist`) | Hostinger shared hosting (static files) | `https://app.<domain>` |
+| API + worker (`infra`) | AWS: CloudFront → Lambda, SQS | `https://api.<domain>` |
+
+Both must sit under the **same registrable domain** so the login cookie (`Domain=.<domain>`) is first-party.
+
+## One-time setup
+
+1. **Atlas.** Create a free M0 cluster in the region closest to your users that offers M0. Use the **same AWS region** for the stack below.
+   - Create a database user with a generated password.
+   - Network access: Lambda runs outside a VPC and has no fixed IP, so allow `0.0.0.0/0` and rely on TLS plus the strong password. A VPC with NAT would give a fixed IP but costs ~$30+/month. IAM authentication (`MONGODB-AWS`) is the preferred later option; check whether your tier supports it.
+2. **SSM parameters** (SecureString, in the stack's region):
+
+   ```bash
+   aws ssm put-parameter --type SecureString --name /autodm/dev/MONGODB_URI --value 'mongodb+srv://…'
+   aws ssm put-parameter --type String       --name /autodm/dev/MONGODB_DB  --value 'autodm_dev'
+   ```
+3. **Certificate.** In ACM **us-east-1**, request a certificate for `api.<domain>` and validate it via DNS.
+4. **CDK bootstrap**, once per account and region: `npx cdk bootstrap` (run in `infra/`).
+5. **Origin secret.** Generate one with `openssl rand -hex 24` and keep it in your password manager or CI secrets. It must not change casually: CloudFront and the Lambdas are deployed with the same value.
+
+## Deploy the API
+
+```bash
+cd infra
+STAGE=dev \
+APP_ORIGIN=https://app.<domain> \
+API_ORIGIN=https://api.<domain> \
+COOKIE_DOMAIN=.<domain> \
+ORIGIN_VERIFY_SECRET=<secret> \
+API_DOMAIN_NAME=api.<domain> \
+API_CERTIFICATE_ARN=arn:aws:acm:us-east-1:<account>:certificate/<id> \
+ENABLE_SPIKE_ROUTES=true \
+npx cdk deploy
+```
+
+Outputs: `ApiDistributionDomain` (point DNS here), `ApiFunctionUrl` (direct URL, should return 403), `JobsQueueUrl`, `JobsDlqUrl`.
+
+Then:
+
+- **DNS.** Add a `CNAME` from `api` to the `ApiDistributionDomain` value.
+- **Indexes.** Run `MONGODB_URI=… MONGODB_DB=autodm_dev APP_ORIGIN=… API_ORIGIN=… npm run db:indexes -w @autodm/core`.
+
+## Deploy the website (Hostinger)
+
+1. hPanel → Domains → create the subdomain `app.<domain>` and note its document root (e.g. `public_html/app`).
+2. Build:
+
+   ```bash
+   VITE_API_URL=https://api.<domain> npm run build -w @autodm/web          # production
+   VITE_API_URL=https://api.<domain> VITE_ENABLE_SPIKE=true npm run build -w @autodm/web   # spike build
+   ```
+3. Upload the **contents** of `apps/web/dist/` (including the hidden `.htaccess`) to the subdomain's document root with the hPanel File Manager or SFTP.
+4. Enable SSL for the subdomain in hPanel.
+
+`.htaccess` serves real files as-is, sends every other path to `app.html`, sets long-lived caching for `/assets/*`, and adds security headers and a CSP. The CSP allows the API origin and the inline theme script hash.
+
+## Deploy spike runbook (Phase 1 exit check)
+
+Prerequisites: everything above, with `ENABLE_SPIKE_ROUTES=true` on the stack and a spike build of the website.
+
+1. Open `https://app.<domain>/spike` and click, in order: **API health**, **Set cookie**, **Read cookie**, **Queue ping**. Run Queue ping 10 times.
+2. Run `curl -i <ApiFunctionUrl>v1/health`. Expect `403`.
+3. Hard-refresh `https://app.<domain>/w/x/y`. Expect the app's "This page doesn't exist" page, not a Hostinger 404.
+4. Cold start: wait 15+ minutes, click **API health**, and read `Init Duration` in the CloudWatch log for `AutoDm-dev-Api-ApiFunction…`.
+5. Record the results below, then redeploy with `ENABLE_SPIKE_ROUTES=false` and a production build.
+
+### Results
+
+| Check | Expected | Result | Date |
+|---|---|---|---|
+| Health via CloudFront | ✅ ok | | |
+| Cookie present across subdomains | ✅ present | | |
+| Direct Function URL | 403 | | |
+| Deep link served by the SPA | app 404 page | | |
+| Queue latency p50 over 10 pings | < 1500 ms | | |
+| Queue latency max | — | | |
+| API cold start (Init Duration) | — | | |

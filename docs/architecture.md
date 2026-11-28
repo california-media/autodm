@@ -1,0 +1,64 @@
+# Architecture
+
+Source of truth for decisions: [the design spec](superpowers/specs/2026-11-28-autodm-design.md) (§6 runtime, §7 folders). This page describes what is built.
+
+## Runtime
+
+```
+ Browser ──► app.<domain>  (Hostinger shared hosting: static SPA + prerendered marketing pages)
+    │
+    │ fetch with cookies (CORS, credentials)
+    ▼
+ api.<domain> ──► CloudFront ──(adds x-origin-verify)──► Lambda Function URL ──► λ api (Hono)
+                                                                                    │
+                                                              SQS SendMessage ◄─────┘
+                                                                    │
+                                              SQS event source ──► λ worker ──► MongoDB Atlas
+                                              (batch 10, max concurrency 10,
+                                               partial batch failures → retry,
+                                               6 receives → dead-letter queue → alarm)
+```
+
+- **Website.** `apps/web` builds to plain files. Marketing pages (`/` today) are rendered to static HTML at build time and ship no JavaScript. Every other path is served `app.html` (the SPA) by `.htaccess`. A small inline script sets light or dark theme before first paint, and its hash is pinned in the Content-Security-Policy.
+- **API.** One Hono app (`apps/api/src/http/app.ts`), used in two ways:
+  - Locally: `@hono/node-server` with an in-process queue.
+  - On AWS: `hono/aws-lambda` behind a Function URL.
+
+  CloudFront is the only intended entry point. It adds a secret `x-origin-verify` header, and the API rejects requests without it in constant time. Origin access control was rejected because it requires callers (browsers, Meta webhooks) to sign POST bodies.
+- **Worker.** `apps/api/src/handlers/worker.ts` handles each SQS batch.
+  - Malformed or unknown jobs are logged and acknowledged, never retried.
+  - Other failures go back to SQS for retry; after 6 receives a message moves to the DLQ, which raises a CloudWatch alarm.
+- **Config.** Plain settings are Lambda environment variables. Secrets are SSM Parameter Store SecureStrings under `/autodm/<stage>/`, loaded once per cold start (`apps/api/src/bootstrap.ts`).
+
+## Request path (API)
+
+1. `requestId` sets `x-request-id` and adds a child logger.
+2. `originVerify` checks the CloudFront secret (skipped locally).
+3. `secureHeaders` adds security headers.
+4. `cors` echoes only `APP_ORIGIN`, with credentials.
+5. `requireAppOrigin` requires `Origin: APP_ORIGIN` on POST/PUT/PATCH/DELETE (CSRF defence).
+6. Routes run.
+7. Errors become `{ "error": { "code", "message", "requestId" } }`, with no stack traces.
+
+## Queue model
+
+`packages/core/src/queue` defines `JobQueue` (`enqueue`, `enqueueBatch`) with two drivers:
+
+| Driver | Used by | Notes |
+|---|---|---|
+| `InlineQueue` | local server, tests | Runs handlers in-process after the current tick; `drain()` waits for completion. |
+| `SqsQueue` | Lambda API | JSON message body; delay ≤ 900 s (the SQS limit); batches of 10. |
+
+Handlers are registered by job type in `apps/api/src/jobs.ts` and shared by both drivers. SQS delivers at least once, so every handler must be idempotent.
+
+`computeBackoffSec` (exponential, full jitter, base 10 s, cap 900 s) is ready for per-message visibility backoff in Phase 3.
+
+## Data access
+
+All tenant data goes through `forOrg(db, orgId)`. Non-tenant collections must be on an allow-list (`systemCollection`). See [data-model.md](data-model.md).
+
+## Exit paths
+
+- **Queue.** `JobQueue` can get a BullMQ/Redis driver if the backend ever moves to a VPS. Handlers don't change.
+- **Website.** The static site can move from Hostinger to S3 + CloudFront unchanged; `.htaccess` rules become CloudFront functions.
+- **Database.** Atlas M0 → a paid tier is a connection-string change. Then raise the worker `maxConcurrency` and the per-instance `maxPoolSize` together.
