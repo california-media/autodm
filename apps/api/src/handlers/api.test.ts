@@ -63,6 +63,8 @@ const handler = createHttpHandler(async () =>
       },
     },
     queue: new InlineQueue(() => ({}), { logger }),
+    // Health never reaches Better Auth; a stub keeps this a pure adapter test.
+    auth: {} as never,
   }),
 )
 

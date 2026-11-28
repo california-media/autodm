@@ -1,3 +1,4 @@
+import type { Auth } from '@autodm/core/auth'
 import type { DataAccess } from '@autodm/core/data'
 import type { Env } from '@autodm/core/env'
 import type { Logger } from '@autodm/core/log'
@@ -8,11 +9,21 @@ export interface AppDeps {
   logger: Logger
   data: DataAccess
   queue: JobQueue
+  auth: Auth
+}
+
+export interface SessionUser {
+  id: string
+  name: string
+  email: string
 }
 
 export type AppEnv = {
   Variables: {
     requestId: string
     logger: Logger
+    /** Set by requireUser. */
+    user: SessionUser
+    sessionId: string
   }
 }

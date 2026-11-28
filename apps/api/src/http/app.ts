@@ -6,6 +6,9 @@ import { requireJsonBody } from './middleware/json-body.ts'
 import { onError, onNotFound } from './middleware/errors.ts'
 import { originVerify } from './middleware/origin-verify.ts'
 import { requestId } from './middleware/request-id.ts'
+import { authConfigRoutes } from './routes/auth-config.ts'
+import { authRoutes } from './routes/auth.ts'
+import { devMailboxRoutes } from './routes/dev-mailbox.ts'
 import { healthRoutes } from './routes/health.ts'
 import { spikeRoutes } from './routes/spike.ts'
 import type { AppDeps, AppEnv } from './types.ts'
@@ -22,7 +25,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.use('/v1/*', requireAppOrigin(deps.env.APP_ORIGIN))
   app.use('/v1/*', requireJsonBody())
 
+  app.route('/api/auth', authRoutes(deps))
   app.route('/v1', healthRoutes(deps))
+  app.route('/v1', authConfigRoutes(deps))
+  if (deps.env.MAIL_DRIVER === 'dev') app.route('/v1/dev', devMailboxRoutes(deps))
   if (deps.env.ENABLE_SPIKE_ROUTES) app.route('/v1/spike', spikeRoutes(deps))
 
   app.onError(onError)

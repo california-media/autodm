@@ -1,10 +1,13 @@
+import { createAuth } from '@autodm/core/auth'
+import type { Auth } from '@autodm/core/auth'
 import { createDataAccess } from '@autodm/core/data'
 import type { DataAccess } from '@autodm/core/data'
-import { closeMongo } from '@autodm/core/db'
+import { closeMongo, getMongoClient } from '@autodm/core/db'
 import type { Db } from '@autodm/core/db'
 import { loadEnv } from '@autodm/core/env'
 import type { Env } from '@autodm/core/env'
 import { createLogger } from '@autodm/core/log'
+import { DevMailer } from '@autodm/core/mail'
 import { InlineQueue } from '@autodm/core/queue'
 import { getTestDb } from '@autodm/core/testing'
 import { apiErrorSchema, healthResponseSchema, spikePingCreatedSchema, spikePingSchema } from '@autodm/shared'
@@ -16,6 +19,7 @@ const APP_ORIGIN = 'https://app.example.test'
 const logger = createLogger({ level: 'fatal' })
 let db: Db
 let data: DataAccess
+let auth: Auth
 
 function makeEnv(overrides: Record<string, string> = {}): Env {
   return loadEnv({
@@ -33,7 +37,7 @@ function makeEnv(overrides: Record<string, string> = {}): Env {
 
 function makeApp(overrides: Record<string, string> = {}) {
   const queue = new InlineQueue(() => buildJobHandlers({ data }), { logger })
-  return { app: createApp({ env: makeEnv(overrides), logger, data, queue }), queue }
+  return { app: createApp({ env: makeEnv(overrides), logger, data, queue, auth }), queue }
 }
 
 const fromApp = { Origin: APP_ORIGIN }
@@ -41,6 +45,8 @@ const fromApp = { Origin: APP_ORIGIN }
 beforeAll(async () => {
   db = await getTestDb()
   data = await createDataAccess(async () => db)
+  const client = await getMongoClient(process.env.TEST_MONGODB_URI ?? '')
+  auth = createAuth({ db, client, env: makeEnv(), mailer: new DevMailer({ data, logger }) })
 })
 afterAll(closeMongo)
 
@@ -125,7 +131,7 @@ describe('spike routes', () => {
     BETTER_AUTH_SECRET: 'b'.repeat(32),
     TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
     })
-    const app = createApp({ env, logger, data, queue: new InlineQueue(() => ({}), { logger }) })
+    const app = createApp({ env, logger, data, auth, queue: new InlineQueue(() => ({}), { logger }) })
     const set = await app.request('/v1/spike/cookie', { method: 'POST', headers: fromApp })
     expect(set.headers.get('set-cookie')).not.toMatch(/Domain=/i)
   })

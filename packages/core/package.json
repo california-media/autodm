@@ -14,7 +14,8 @@
     "./testing": "./src/testing/mongo.ts",
     "./data": "./src/data/access.ts",
     "./mail": "./src/mail/index.ts",
-    "./security": "./src/security/index.ts"
+    "./security": "./src/security/index.ts",
+    "./auth": "./src/auth/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -23,6 +24,7 @@
   "dependencies": {
     "@autodm/shared": "*",
     "@aws-sdk/client-sqs": "^3.1179.0",
+    "better-auth": "^1.7.28",
     "mongodb": "^7.9.1",
     "nodemailer": "^10.6.1",
     "pino": "^10.4.0",
