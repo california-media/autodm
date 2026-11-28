@@ -3,6 +3,7 @@ import type { DataAccess } from '@autodm/core/data'
 import type { Env } from '@autodm/core/env'
 import type { Logger } from '@autodm/core/log'
 import type { JobQueue } from '@autodm/core/queue'
+import type { Tenant } from './middleware/tenant.ts'
 
 export interface AppDeps {
   env: Env
@@ -25,5 +26,7 @@ export type AppEnv = {
     /** Set by requireUser. */
     user: SessionUser
     sessionId: string
+    /** Set by requireMember. */
+    tenant: Tenant
   }
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createAuth } from '@autodm/core/auth'
-import type { Auth, OrganizationLifecycleHooks } from '@autodm/core/auth'
+import type { Auth } from '@autodm/core/auth'
 import { createDataAccess } from '@autodm/core/data'
 import type { DataAccess } from '@autodm/core/data'
 import { getMongoClient } from '@autodm/core/db'
@@ -10,6 +10,7 @@ import { createLogger } from '@autodm/core/log'
 import { DevMailer, listDevMail } from '@autodm/core/mail'
 import { InlineQueue } from '@autodm/core/queue'
 import type { Hono } from 'hono'
+import { organizationHooks } from '../hooks.ts'
 import { createApp } from '../http/app.ts'
 import type { AppEnv } from '../http/types.ts'
 
@@ -48,10 +49,7 @@ export function cookieFrom(res: Response): string {
 export const PASSWORD = 'correct-horse-battery'
 
 /** A full API (real Better Auth, real in-memory Mongo, dev mailer) for HTTP-level tests. */
-export async function createHarness(
-  overrides: Record<string, string> = {},
-  hooks?: OrganizationLifecycleHooks,
-): Promise<Harness> {
+export async function createHarness(overrides: Record<string, string> = {}): Promise<Harness> {
   const uri = process.env.TEST_MONGODB_URI
   if (!uri) throw new Error('TEST_MONGODB_URI not set')
   const env = loadEnv({
@@ -69,7 +67,7 @@ export async function createHarness(
   const db = client.db(env.MONGODB_DB)
   const data = await createDataAccess(async () => db)
   const mailer = new DevMailer({ data, logger })
-  const auth = createAuth({ db, client, env, mailer, ...(hooks ? { hooks } : {}) })
+  const auth = createAuth({ db, client, env, mailer, hooks: organizationHooks(data) })
   const queue = new InlineQueue(() => ({}), { logger })
   const app = createApp({ env, logger, data, queue, auth })
 

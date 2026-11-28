@@ -22,6 +22,7 @@ export const INDEXES: IndexSpec[] = [
     tenant: false,
   },
   { collection: 'dev_mailbox', key: { to: 1, createdAt: -1 }, options: { name: 'to_createdAt' }, tenant: false },
+  { collection: 'audit_logs', key: { orgId: 1, _id: -1 }, options: { name: 'org_newest' }, tenant: true },
 ]
 
 export function assertTenantIndexes(specs: IndexSpec[]): void {
