@@ -64,4 +64,8 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `API_DOMAIN_NAME` | no | `api.example.com` | Custom domain on CloudFront (needs the certificate below). |
 | `API_CERTIFICATE_ARN` | with `API_DOMAIN_NAME` | `arn:aws:acm:us-east-1:...` | ACM certificate **in us-east-1** (CloudFront requirement). |
 | `ENABLE_SPIKE_ROUTES` | no | `true` | Turns on the `/v1/spike/*` endpoints. |
+| `MAIL_FROM` | yes | `AutoDM <no-reply@example.com>` | Sender for verification and password emails. |
+| `SMTP_HOST` / `SMTP_USER` | yes | `smtp.hostinger.com` / `no-reply@example.com` | Outgoing mail server (the password goes in SSM as `SMTP_PASS`). |
+| `SMTP_PORT` | no | `465` | |
+| `ENABLE_MOCK_PROVIDER` | no | `true` on `dev` only | Practice Instagram account; refused on `prod`. |
 | `CDK_DEFAULT_ACCOUNT` / `CDK_DEFAULT_REGION` | set by the AWS CLI profile | `eu-central-1` | Target account and region. |

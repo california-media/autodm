@@ -31,6 +31,13 @@ npm run dev:api     # terminal 2: API on http://localhost:8787
 npm run dev:web     # terminal 3: website on http://localhost:5180
 ```
 
+### Try the app locally
+
+1. Open http://localhost:5180 and click **Create account**.
+2. Confirm your email from the **test inbox** at http://localhost:5180/dev/mailbox. Locally, emails never leave your computer.
+3. Name your workspace, then connect the **Test Instagram (practice account)**.
+4. Explore the dashboard: Overview, Connected accounts and Settings (workspace, security and activity).
+
 Useful pages in development:
 
 - `http://localhost:5180/dev/design`: design system style guide (dev builds only).

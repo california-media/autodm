@@ -22,8 +22,18 @@ Base URL: `API_ORIGIN` (locally `http://localhost:8787`; deployed `https://api.<
 | `unauthorized` | 401 | Sign-in required (from Phase 2) |
 | `forbidden` | 403 | Origin not allowed, or not permitted |
 | `validation_failed` | 400 | Input failed validation (`details` in logs) |
+| `unsupported_media_type` | 415 | A mutating request had a non-JSON body |
+| `account_in_use` / `trial_already_used` | 409 | Connect-flow rules (reported via the callback redirect) |
 | `bad_request` | 4xx | Malformed request |
 | `internal_error` | 500 | Unexpected failure |
+
+## Authentication
+
+Better Auth serves everything under `/api/auth/*` (sign-up, sign-in, email verification, password reset, sessions, two-step sign-in, workspace creation). The session is an `autodm.session_token` cookie (`Domain=COOKIE_DOMAIN` on deployed stages). The web app uses the Better Auth client (`apps/web/src/lib/auth-client.ts`).
+
+AutoDM disables Better Auth organization endpoints it doesn't support yet: update, delete, leave, invitations, members, roles and teams. They return `404`. Workspace settings go through `PATCH /v1/w/:workspace`, which is audited.
+
+Roles: `owner`, `admin` and `member` (shown as "Agent"). "Manage" below means owner or admin.
 
 ## Endpoints
 
@@ -39,3 +49,34 @@ Base URL: `API_ORIGIN` (locally `http://localhost:8787`; deployed `https://api.<
 | `GET /v1/spike/cookie` | `200 { "present": boolean }` | Checks whether the browser sent it back across subdomains |
 | `POST /v1/spike/pings` | `201 { "id": string }` | Stores a ping and queues a `spike.ping` job |
 | `GET /v1/spike/pings/:id` | `200 { "id", "sentAt", "processedAt", "latencyMs" }` or `404` | Shows queue latency once the worker has processed it |
+
+### Workspaces (signed in)
+
+| Method and path | Who | Response |
+|---|---|---|
+| `GET /v1/auth-config` | anyone | `{ google, mockProvider, devMailbox }` |
+| `GET /v1/workspaces` | signed in | `{ workspaces: [{ id, slug, name, role }] }` |
+| `GET /v1/w/:workspace` | member | `{ id, slug, name, timezone, role, trial: { endsAt, daysLeft, active } }` |
+| `PATCH /v1/w/:workspace` | manage | body `{ name?, timezone? }` (at least one); returns the workspace; audits `workspace.updated` |
+| `GET /v1/w/:workspace/overview` | member | `{ checklist: { accountConnected, automationCreated, automationTested, automationActive }, trial, accounts }` |
+| `GET /v1/w/:workspace/audit?before=&limit=` | manage | `{ items: [{ id, action, actor: { id, name }, target, meta, createdAt }], nextBefore }`, newest first |
+
+A workspace you're not a member of returns `404 not_found` (never `403`), so workspace addresses can't be probed.
+
+### Connected accounts
+
+| Method and path | Who | Response |
+|---|---|---|
+| `GET /v1/w/:workspace/providers` | member | `{ providers: [{ id, name, available, reason }] }` |
+| `GET /v1/w/:workspace/accounts` | member | `{ accounts: [{ id, provider, username, displayName, avatarUrl, status, connectedAt, capabilities }] }`; never includes credentials |
+| `POST /v1/w/:workspace/accounts/connect` | manage | body `{ provider }` → `{ url }` (open it in the browser) |
+| `DELETE /v1/w/:workspace/accounts/:id` | manage | `204`; audits `account.disconnected` |
+| `GET /v1/oauth/:provider/callback?code&state\|error` | signed-in browser | `302` back to the app with `?connect=connected\|cancelled\|account_in_use\|trial_already_used\|invalid_state\|not_found\|failed` |
+
+The `state` value is random, single-use, valid for 10 minutes, and bound to the user and workspace that started the connection.
+
+### Development only
+
+| Method and path | Condition | Response |
+|---|---|---|
+| `GET /v1/dev/mailbox?to=` | `MAIL_DRIVER=dev` (local only) | `{ messages: [{ to, subject, links, createdAt }] }` |

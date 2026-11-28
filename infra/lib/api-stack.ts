@@ -24,6 +24,13 @@ export interface ApiStackProps extends StackProps {
   domainName?: string
   certificateArn?: string
   enableSpikeRoutes: boolean
+  /** Sender shown on AutoDM emails, e.g. "AutoDM <no-reply@example.com>". */
+  mailFrom: string
+  smtpHost: string
+  smtpUser: string
+  smtpPort?: number
+  /** Practice Instagram account; refused by env validation when stage is prod. */
+  enableMockProvider: boolean
 }
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
@@ -67,6 +74,13 @@ export class ApiStack extends Stack {
       ENABLE_SPIKE_ROUTES: String(props.enableSpikeRoutes),
       SSM_PARAMETER_PREFIX: `/autodm/${stage}/`,
       NODE_OPTIONS: '--enable-source-maps',
+      // Secrets (BETTER_AUTH_SECRET, TOKEN_ENCRYPTION_KEYS, SMTP_PASS, GOOGLE_*) come from SSM at cold start.
+      MAIL_DRIVER: 'smtp',
+      MAIL_FROM: props.mailFrom,
+      SMTP_HOST: props.smtpHost,
+      SMTP_PORT: String(props.smtpPort ?? 465),
+      SMTP_USER: props.smtpUser,
+      ENABLE_MOCK_PROVIDER: String(props.enableMockProvider),
     }
     // An empty COOKIE_DOMAIN would fail env validation at cold start, so omit it entirely when unset.
     if (props.cookieDomain) environment.COOKIE_DOMAIN = props.cookieDomain

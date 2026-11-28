@@ -62,3 +62,22 @@ All tenant data goes through `forOrg(db, orgId)`. Non-tenant collections must be
 - **Queue.** `JobQueue` can get a BullMQ/Redis driver if the backend ever moves to a VPS. Handlers don't change.
 - **Website.** The static site can move from Hostinger to S3 + CloudFront unchanged; `.htaccess` rules become CloudFront functions.
 - **Database.** Atlas M0 → a paid tier is a connection-string change. Then raise the worker `maxConcurrency` and the per-instance `maxPoolSize` together.
+
+## Accounts, workspaces and connecting social accounts (Phase 2)
+
+- **Auth.** Better Auth runs inside the API (`packages/core/src/auth/auth.ts`):
+  - email and password, with required email verification (`MAIL_DRIVER=smtp`, or the local test inbox);
+  - password reset, optional Google, and TOTP two-step sign-in;
+  - the organization plugin, where an organization is a workspace.
+
+  Creating a workspace sets a 14-day trial and writes `workspace.created` to the activity log.
+- **Tenancy.** `requireUser` turns the session cookie into a user. `requireMember` turns `:workspace` into the caller's membership, which sets the `forOrg` scope. Non-members get `404`.
+- **Connect flow** (practice Instagram now; real Instagram in Phase 3 behind the same `OAuthProvider` interface):
+
+  ```
+  web  POST /v1/w/:ws/accounts/connect ─► state (random, 10 min, bound to user+workspace) ─► { url }
+  browser ─► provider consent (practice: app /oauth/mock) ─► API /v1/oauth/:provider/callback?code&state
+  API: consume state → re-check membership → exchange code → encrypt token → enforce
+       one-workspace-per-account + one-trial-per-account → audit → 302 app /w/:ws/accounts?connect=…
+  ```
+- **Secrets at rest.** Platform access keys are encrypted with AES-256-GCM using `TOKEN_ENCRYPTION_KEYS`. The first key encrypts; listed older keys can still decrypt, which allows rotation.

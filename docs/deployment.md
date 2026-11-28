@@ -19,7 +19,13 @@ Both must sit under the **same registrable domain** so the login cookie (`Domain
    ```bash
    aws ssm put-parameter --type SecureString --name /autodm/dev/MONGODB_URI --value 'mongodb+srv://…'
    aws ssm put-parameter --type String       --name /autodm/dev/MONGODB_DB  --value 'autodm_dev'
+   aws ssm put-parameter --type SecureString --name /autodm/dev/BETTER_AUTH_SECRET    --value "$(openssl rand -base64 32)"
+   aws ssm put-parameter --type SecureString --name /autodm/dev/TOKEN_ENCRYPTION_KEYS --value "k1:$(openssl rand -base64 32)"
+   aws ssm put-parameter --type SecureString --name /autodm/dev/SMTP_PASS             --value '<mailbox password>'
+   # optional: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
    ```
+
+   Never reuse the local values from `.env.example`. To rotate `TOKEN_ENCRYPTION_KEYS`, put the new key first and keep the old one after it (`k2:…,k1:…`).
 3. **Certificate.** In ACM **us-east-1**, request a certificate for `api.<domain>` and validate it via DNS.
 4. **CDK bootstrap**, once per account and region: `npx cdk bootstrap` (run in `infra/`).
 5. **Origin secret.** Generate one with `openssl rand -hex 24` and keep it in your password manager or CI secrets. It must not change casually: CloudFront and the Lambdas are deployed with the same value.
@@ -36,6 +42,8 @@ ORIGIN_VERIFY_SECRET=<secret> \
 API_DOMAIN_NAME=api.<domain> \
 API_CERTIFICATE_ARN=arn:aws:acm:us-east-1:<account>:certificate/<id> \
 ENABLE_SPIKE_ROUTES=true \
+MAIL_FROM='AutoDM <no-reply@<domain>>' SMTP_HOST=smtp.hostinger.com SMTP_USER=no-reply@<domain> \
+ENABLE_MOCK_PROVIDER=true \
 npx cdk deploy
 ```
 

@@ -16,6 +16,10 @@ function synth(overrides: Partial<ApiStackProps> = {}): Template {
     apiOrigin: 'https://api.example.test',
     originVerifySecret: SECRET,
     enableSpikeRoutes: true,
+    mailFrom: 'AutoDM <no-reply@example.test>',
+    smtpHost: 'smtp.example.test',
+    smtpUser: 'no-reply@example.test',
+    enableMockProvider: false,
     ...overrides,
   })
   return Template.fromStack(stack)
@@ -67,6 +71,22 @@ describe('ApiStack', () => {
         }),
       },
     })
+  })
+
+  it('sends real email and keeps secrets out of the template (they come from SSM)', () => {
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({
+          MAIL_DRIVER: 'smtp',
+          MAIL_FROM: 'AutoDM <no-reply@example.test>',
+          SMTP_HOST: 'smtp.example.test',
+          SMTP_PORT: '465',
+          SMTP_USER: 'no-reply@example.test',
+          ENABLE_MOCK_PROVIDER: 'false',
+        }),
+      },
+    })
+    expect(JSON.stringify(t.toJSON())).not.toMatch(/BETTER_AUTH_SECRET|TOKEN_ENCRYPTION_KEYS|SMTP_PASS|GOOGLE_CLIENT_SECRET/)
   })
 
   it('lets the Lambdas read only their own SSM path', () => {
