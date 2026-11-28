@@ -77,6 +77,12 @@ describe('refreshExpiringTokens', () => {
     expect(doc).toMatchObject({ status: 'expired', lastError: 'token_invalid' })
   })
 
+  it('never marks accounts expired because of a settings or key mistake on our side (final review #5)', async () => {
+    const victim = await seed('victim', 2)
+    await refreshExpiringTokens({ data, keyring, env, logger, providerFor: () => failing(new Error('Unknown encryption key')) }, now)
+    expect((await db.collection('social_accounts').findOne({ _id: victim.id }))?.status).toBe('active')
+  })
+
   it('tries again tomorrow when the platform is only temporarily unavailable', async () => {
     const flaky = await seed('flaky', 2)
     await refreshExpiringTokens(

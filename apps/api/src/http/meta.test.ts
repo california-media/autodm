@@ -68,6 +68,32 @@ describe('Meta callbacks', () => {
     expect(await status.json()).toEqual({ code: body.confirmation_code, status: 'completed' })
   })
 
+  it("data deletion also removes the account's comments, contacts, posts and stored events (final review #1)", async () => {
+    const orgId = new ObjectId()
+    await seedInstagramAccount(orgId)
+    const db = await h.data.db()
+    const account = await db.collection('social_accounts').findOne({ orgId })
+    for (const col of ['comments', 'contacts', 'social_posts', 'practice_outbox']) {
+      await db.collection(col).insertOne({ orgId, accountId: account?._id, marker: 'x' })
+    }
+    await db.collection('webhook_events').insertOne({ provider: 'instagram', dedupeKey: 'comment:zz', accountProviderId: IG_USER, event: {}, status: 'processed', receivedAt: new Date() })
+    const res = await h.app.request('/meta/data-deletion', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER })))
+    expect(res.status).toBe(200)
+    for (const col of ['comments', 'contacts', 'social_posts', 'practice_outbox']) {
+      expect(await db.collection(col).countDocuments({ orgId })).toBe(0)
+    }
+    expect(await db.collection('webhook_events').countDocuments({ accountProviderId: IG_USER })).toBe(0)
+  })
+
+  it('finds the account by its app-scoped id too (final review #4)', async () => {
+    const orgId = new ObjectId()
+    await seedInstagramAccount(orgId)
+    const db = await h.data.db()
+    await db.collection('social_accounts').updateOne({ orgId }, { $set: { providerScopedId: 'scoped_123' } })
+    await h.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: 'scoped_123' })))
+    expect(await db.collection('social_accounts').countDocuments({ orgId })).toBe(0)
+  })
+
   it('deauthorize disconnects the account', async () => {
     await seedInstagramAccount(new ObjectId())
     const res = await h.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER })))

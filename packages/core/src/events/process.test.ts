@@ -95,6 +95,17 @@ describe('processEvent', () => {
     expect(await db.collection('contacts').countDocuments({ providerUserId: ACCOUNT })).toBe(0)
   })
 
+  it("recognises the account's own replies by its other id or its username too (final review #4)", async () => {
+    await db.collection('social_accounts').updateOne({ _id: accountId }, { $set: { providerScopedId: 'scoped_77' } })
+    const byScoped = await deliver(commentEntry('c_own2', { id: 'scoped_77', username: 'whoever' }, 'reply 1'))
+    const byName = await deliver(commentEntry('c_own3', { id: 'some_other_id', username: 'Maya' }, 'reply 2'))
+    await processEvent({ data, logger }, byScoped)
+    await processEvent({ data, logger }, byName)
+    expect((await db.collection('comments').findOne({ providerCommentId: 'c_own2' }))?.isOwn).toBe(true)
+    expect((await db.collection('comments').findOne({ providerCommentId: 'c_own3' }))?.isOwn).toBe(true)
+    expect(await db.collection('contacts').countDocuments({ providerUserId: { $in: ['scoped_77', 'some_other_id'] } })).toBe(0)
+  })
+
   it('ignores echoes of messages the account sent', async () => {
     const eventId = await deliver({
       messaging: [{ sender: { id: ACCOUNT }, recipient: { id: 'u_ana' }, timestamp: 1_764_000_000_000, message: { mid: 'mid_echo', text: 'hi', is_echo: true } }],

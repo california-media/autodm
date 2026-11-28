@@ -1,6 +1,7 @@
 export { consumeOAuthState, createOAuthState } from './oauth-state.ts'
 export { completeConnect, disconnectAccount, listAccounts, toConnectedAccount } from './service.ts'
 export type { AccountsDeps, SocialAccountDoc } from './service.ts'
-export { setupConnectedAccount } from './setup.ts'
+export { resubscribeMissingWebhooks, setupConnectedAccount } from './setup.ts'
+export type { SetupDeps } from './setup.ts'
 export { refreshExpiringTokens } from './refresh.ts'
 export { findAccount, getAccountDetail } from './detail.ts'

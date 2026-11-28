@@ -74,6 +74,29 @@ describe('Instagram OAuth', () => {
     expect(calls[1]?.url).toContain('client_secret=meta-secret')
   })
 
+  it('accepts either token response shape, any account-type casing, and keeps both account ids (final review #4)', async () => {
+    const { fetchImpl, calls } = fakeFetch({
+      'POST https://api.instagram.com/oauth/access_token': {
+        body: { data: [{ access_token: 'short', user_id: 1, permissions: 'instagram_business_basic,instagram_business_manage_messages' }] },
+      },
+      'GET https://graph.instagram.com/access_token': { body: { access_token: 'long', expires_in: 100 } },
+      [`GET ${GRAPH}/me`]: { body: { id: '9001', user_id: '17841400000000001', username: 'maya.bakes', account_type: 'Media_Creator' } },
+    })
+    const identity = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })
+    expect(identity).toMatchObject({ providerAccountId: '17841400000000001', providerScopedId: '9001' })
+    expect(identity.scopes).toEqual(['instagram_business_basic', 'instagram_business_manage_messages'])
+    expect(calls[2]?.url).toContain('fields=id%2Cuser_id%2Cusername')
+  })
+
+  it('refuses a profile without an account id', async () => {
+    const { fetchImpl } = fakeFetch({
+      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
+      'GET https://graph.instagram.com/access_token': { body: { access_token: 'long' } },
+      [`GET ${GRAPH}/me`]: { body: { username: 'x', account_type: 'BUSINESS' } },
+    })
+    await expect(createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })).rejects.toThrow()
+  })
+
   it('refuses personal Instagram accounts (they have no API)', async () => {
     const { fetchImpl } = fakeFetch({
       'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short', user_id: 1 } },

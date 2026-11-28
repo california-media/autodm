@@ -69,6 +69,21 @@ async function upsertContact(
 }
 
 /**
+ * Instagram identifies the same account by two ids (the webhook `user_id` and the app-scoped `id`) and
+ * comment authors by either. Treat a match on either id, or on the username, as the account itself so
+ * its own replies never trigger automations (reply loops).
+ */
+function isOwnActor(
+  actor: { providerUserId: string; username?: string },
+  accountProviderId: string,
+  account: { providerScopedId?: string; username?: string },
+): boolean {
+  if (actor.providerUserId === accountProviderId) return true
+  if (account.providerScopedId && actor.providerUserId === account.providerScopedId) return true
+  return Boolean(actor.username && account.username && actor.username.toLowerCase() === account.username.toLowerCase())
+}
+
+/**
  * Stored webhook event → workspace data (spec §10.2 steps 1–2). Idempotent: a re-run finds the
  * same comment and contact. The automation engine (Phase 4) consumes the result.
  */
@@ -86,8 +101,11 @@ export async function processEvent(deps: { data: DataAccess; logger: Logger }, e
   // Which workspace owns this account? Existence lookup across workspaces, returning ids only.
   const db = await deps.data.db()
   const account = await db
-    .collection<{ _id: ObjectId; orgId: ObjectId }>('social_accounts')
-    .findOne({ provider: event.provider, providerAccountId: event.accountProviderId }, { projection: { _id: 1, orgId: 1 } })
+    .collection<{ _id: ObjectId; orgId: ObjectId; providerScopedId?: string; username?: string }>('social_accounts')
+    .findOne(
+      { provider: event.provider, providerAccountId: event.accountProviderId },
+      { projection: { _id: 1, orgId: 1, providerScopedId: 1, username: 1 } },
+    )
   if (!account) {
     await finish('ignored', { reason: 'unknown_account' })
     return { status: 'ignored', event }
@@ -95,7 +113,7 @@ export async function processEvent(deps: { data: DataAccess; logger: Logger }, e
 
   const scope = deps.data.forOrg(account.orgId)
   const base = { event, orgId: account.orgId, accountId: account._id }
-  const fromAccount = event.actor.providerUserId === event.accountProviderId
+  const fromAccount = isOwnActor(event.actor, event.accountProviderId, account)
 
   if (event.isEcho || (fromAccount && event.kind !== 'comment')) {
     await finish('ignored', { orgId: account.orgId, reason: 'echo' })

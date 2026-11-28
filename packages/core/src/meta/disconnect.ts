@@ -10,9 +10,14 @@ interface DeletionRequestDoc {
   createdAt: Date
 }
 
+/** Everything stored about an account's audience and activity, removed when its owner asks Meta to delete their data. */
+const ACCOUNT_DATA = ['comments', 'contacts', 'social_posts', 'practice_outbox'] as const
+
 /**
  * Meta told us an Instagram user removed AutoDM (deauthorize) or asked for their data to be deleted:
- * disconnect that account in every workspace (deleting its stored access key). Returns how many were removed.
+ * disconnect that account in every workspace (deleting its stored access key). For a deletion request,
+ * also delete the account's comments, contacts, posts, practice messages and stored platform events.
+ * Meta may send either of the account's two ids, so both are matched. Returns how many accounts were removed.
  */
 export async function disconnectInstagramUser(
   deps: AccountsDeps,
@@ -21,17 +26,25 @@ export async function disconnectInstagramUser(
 ): Promise<number> {
   const db = await deps.data.db()
   const found = await db
-    .collection<{ _id: ObjectId; orgId: ObjectId }>('social_accounts')
-    .find({ provider: 'instagram', providerAccountId: igUserId }, { projection: { _id: 1, orgId: 1 } })
+    .collection<{ _id: ObjectId; orgId: ObjectId; providerAccountId: string }>('social_accounts')
+    .find(
+      { provider: 'instagram', $or: [{ providerAccountId: igUserId }, { providerScopedId: igUserId }] },
+      { projection: { _id: 1, orgId: 1, providerAccountId: 1 } },
+    )
     .toArray()
   for (const account of found) {
+    const scope = deps.data.forOrg(account.orgId)
     await disconnectAccount(
       { ...deps, provider: () => null }, // access was already withdrawn on Meta's side; nothing to revoke
-      deps.data.forOrg(account.orgId),
+      scope,
       account._id.toHexString(),
       { id: null, type: 'system' },
       reason,
     )
+    if (reason === 'data_deletion') {
+      for (const name of ACCOUNT_DATA) await scope.collection(name).deleteMany({ accountId: account._id })
+      await deps.data.system('webhook_events').deleteMany({ provider: 'instagram', accountProviderId: account.providerAccountId })
+    }
   }
   return found.length
 }

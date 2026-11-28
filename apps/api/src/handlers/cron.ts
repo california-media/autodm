@@ -1,5 +1,5 @@
 import { SSMClient } from '@aws-sdk/client-ssm'
-import { refreshExpiringTokens } from '@autodm/core/accounts'
+import { refreshExpiringTokens, resubscribeMissingWebhooks } from '@autodm/core/accounts'
 import { createDataAccess } from '@autodm/core/data'
 import { getDb } from '@autodm/core/db'
 import { createLogger } from '@autodm/core/log'
@@ -14,9 +14,14 @@ const getDeps = memoizeAsync(async () => {
 })
 
 /** Daily maintenance (EventBridge). Phase 4 adds scheduled automation work here. */
-export const handler = async (): Promise<{ refreshed: number; expired: number; skipped: number }> => {
+export const handler = async (): Promise<{
+  tokens: { refreshed: number; expired: number; skipped: number }
+  webhooks: { subscribed: number; failed: number }
+}> => {
   const deps = await getDeps()
-  const result = await refreshExpiringTokens(deps)
-  deps.logger.info(result, 'daily token renewal finished')
-  return result
+  const tokens = await refreshExpiringTokens(deps)
+  deps.logger.info(tokens, 'daily token renewal finished')
+  const webhooks = await resubscribeMissingWebhooks(deps)
+  deps.logger.info(webhooks, 'daily event sign-up retry finished')
+  return { tokens, webhooks }
 }

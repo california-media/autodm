@@ -5,6 +5,8 @@ import type { NormalizedEvent } from './events.ts'
 /** What a provider returns after a successful OAuth code exchange. */
 export interface ConnectedIdentity {
   providerAccountId: string
+  /** A second id some platforms use for the same account (Instagram: the app-scoped `id`). */
+  providerScopedId?: string
   username: string
   displayName: string
   avatarUrl: string | null

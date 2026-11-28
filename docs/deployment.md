@@ -56,7 +56,9 @@ Then:
 
 ## Meta developer dashboard settings
 
-Use these once the API has its domain (`api.<domain>`) and the app has `META_APP_ID`, `META_APP_SECRET` and `META_WEBHOOK_VERIFY_TOKEN` (the secret and verify token go in SSM):
+Use these once the API has its domain (`api.<domain>`). Put **all three** of `META_APP_ID`, `META_APP_SECRET` and `META_WEBHOOK_VERIFY_TOKEN` in SSM under the stage prefix: the API refuses to start with only some of them, and the CDK stack does not set any of them.
+
+`META_APP_ID` and `META_APP_SECRET` are the **Instagram app ID and Instagram app secret** shown under Instagram → API setup with Instagram login. They are different from the Meta app ID and secret under Settings → Basic, and the Instagram login flow rejects the Meta ones.
 
 | Setting | Value |
 |---|---|
@@ -69,7 +71,7 @@ Use these once the API has its domain (`api.<domain>`) and the app has `META_APP
 | Privacy policy URL | `https://app.<domain>/privacy` |
 | Terms of service URL | `https://app.<domain>/terms` |
 
-During the spike, also confirm that a real comment arrives (Connected accounts → open the account → Recent comments), and that the deauthorize `user_id` matches the stored account id.
+During the spike, also confirm that a real comment arrives (Connected accounts → open the account → Recent comments), that the account shows as receiving events (`webhookSubscribed: true` on its `social_accounts` record), and which of the account's two ids (`providerAccountId` = `user_id`, `providerScopedId` = `id`) the deauthorize `user_id` carries. Both are matched, so either works.
 
 ## Deploy the website (Hostinger)
 

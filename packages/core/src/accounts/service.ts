@@ -13,6 +13,8 @@ import type { EncryptedSecret, Keyring } from '../security/crypto.ts'
 export type SocialAccountDoc = TenantDoc & {
   provider: ProviderId
   providerAccountId: string
+  /** Instagram's other id for the same account (app-scoped `id`); used to recognise the account's own activity. */
+  providerScopedId?: string
   username: string
   displayName: string
   avatarUrl: string | null
@@ -24,6 +26,8 @@ export type SocialAccountDoc = TenantDoc & {
   connectedBy: string
   updatedAt: Date
   lastError?: string
+  /** Whether the platform accepted our request to send this account's events (false = retried daily). */
+  webhookSubscribed?: boolean
 }
 
 interface TrialClaimDoc {
@@ -66,6 +70,7 @@ export async function completeConnect(
     displayName: identity.displayName,
     avatarUrl: identity.avatarUrl,
     scopes: identity.scopes,
+    ...(identity.providerScopedId ? { providerScopedId: identity.providerScopedId } : {}),
     token: encryptSecret(identity.accessToken, deps.keyring),
     tokenExpiresAt: identity.tokenExpiresAt,
     status: 'active' as const,

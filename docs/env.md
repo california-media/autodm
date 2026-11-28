@@ -32,8 +32,8 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `GOOGLE_CLIENT_ID` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
 | `GOOGLE_CLIENT_SECRET` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
 | `ENABLE_MOCK_PROVIDER` | no | `false` | `true` | Shows the practice Instagram account for testing; refused when `STAGE=prod` |
-| `META_APP_ID` | no (all three Meta values or none) | — | from the Meta developer dashboard | Lambda env (CDK) |
-| `META_APP_SECRET` | with `META_APP_ID` | — | Meta app secret | **SSM** |
+| `META_APP_ID` | no (all three Meta values or none) | — | the **Instagram app ID** from Meta dashboard → Instagram → API setup with Instagram login (not the Meta app ID under Settings → Basic) | **SSM** |
+| `META_APP_SECRET` | with `META_APP_ID` | — | the **Instagram app secret** from the same page | **SSM** |
 | `META_WEBHOOK_VERIFY_TOKEN` | with `META_APP_ID` | — | any long random string; paste the same value in the Meta webhook settings | **SSM** |
 | `META_GRAPH_VERSION` | no | `v24.0` | `v24.0` | Lambda env |
 

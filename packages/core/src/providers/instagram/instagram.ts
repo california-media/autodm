@@ -17,9 +17,14 @@ type InstagramEnv = Pick<Env, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VE
 interface TokenResponse {
   access_token: string
   expires_in?: number
+  permissions?: string | string[]
 }
 
+/** The code exchange may answer `{access_token, …}` or `{data: [{access_token, …}]}`; accept both. */
+type ShortTokenResponse = TokenResponse | { data: TokenResponse[] }
+
 interface MeResponse {
+  id?: string | number
   user_id?: string | number
   username?: string
   name?: string
@@ -39,6 +44,18 @@ interface MediaItem {
 }
 
 const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
+
+function unwrapToken(res: ShortTokenResponse): TokenResponse {
+  const token = 'data' in res ? res.data[0] : res
+  if (!token?.access_token) throw new ValidationError('Instagram did not return an access key', { reason: 'instagram_token' })
+  return token
+}
+
+function grantedScopes(permissions: TokenResponse['permissions']): string[] {
+  const list = Array.isArray(permissions) ? permissions : (permissions ?? '').split(',')
+  const granted = list.map((p) => p.trim()).filter(Boolean)
+  return granted.length ? granted : [...INSTAGRAM_SCOPES]
+}
 
 function formEncode(body: Record<string, unknown>): string {
   const params = new URLSearchParams()
@@ -94,17 +111,19 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       }),
 
     exchangeCode: async ({ code, redirectUri }) => {
-      const short = await graphRequest<TokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: appId,
-          client_secret: appSecret,
-          grant_type: 'authorization_code',
-          redirect_uri: redirectUri,
-          code,
-        }).toString(),
-      })
+      const short = unwrapToken(
+        await graphRequest<ShortTokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: appId,
+            client_secret: appSecret,
+            grant_type: 'authorization_code',
+            redirect_uri: redirectUri,
+            code,
+          }).toString(),
+        }),
+      )
       const long = await graphRequest<TokenResponse>(
         fetchImpl,
         withQuery('https://graph.instagram.com/access_token', {
@@ -115,20 +134,26 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       )
       const me = await graphRequest<MeResponse>(
         fetchImpl,
-        withQuery(`${graph}/me`, { fields: 'user_id,username,name,profile_picture_url,account_type', access_token: long.access_token }),
+        withQuery(`${graph}/me`, { fields: 'id,user_id,username,name,profile_picture_url,account_type', access_token: long.access_token }),
       )
-      if (!me.account_type || !PROFESSIONAL.has(me.account_type)) {
+      if (!PROFESSIONAL.has((me.account_type ?? '').toUpperCase())) {
         throw new ValidationError('Only Instagram Business or Creator accounts can be connected', { reason: 'instagram_account_type' })
       }
+      // `user_id` is the id webhooks use; without it no comment could ever be matched to this account.
+      if (me.user_id === undefined || me.user_id === null || String(me.user_id) === '') {
+        throw new ValidationError('Instagram did not return the account id', { reason: 'instagram_account_id' })
+      }
       const username = me.username ?? ''
+      const scopedId = me.id === undefined || me.id === null ? '' : String(me.id)
       return {
-        providerAccountId: String(me.user_id ?? ''),
+        providerAccountId: String(me.user_id),
+        ...(scopedId && scopedId !== String(me.user_id) ? { providerScopedId: scopedId } : {}),
         username,
         displayName: me.name ?? username,
         avatarUrl: me.profile_picture_url ?? null,
         accessToken: long.access_token,
         tokenExpiresAt: expiresAt(long.expires_in),
-        scopes: [...INSTAGRAM_SCOPES],
+        scopes: grantedScopes(short.permissions),
       }
     },
 
