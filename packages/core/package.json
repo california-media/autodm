@@ -1,0 +1,23 @@
+{
+  "name": "@autodm/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./env": "./src/env.ts",
+    "./log": "./src/log.ts",
+    "./errors": "./src/errors.ts",
+    "./db": "./src/db/index.ts",
+    "./queue": "./src/queue/index.ts",
+    "./queue/sqs": "./src/queue/sqs.ts",
+    "./spike": "./src/spike/ping.ts",
+    "./testing": "./src/testing/mongo.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}
