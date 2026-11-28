@@ -54,7 +54,7 @@ describe('Instagram OAuth', () => {
 
   it('exchanges the code for a long-lived token and reads the professional profile', async () => {
     const { calls, fetchImpl } = fakeFetch({
-      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short', user_id: 17841400000000001, permissions: [] } },
+      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short', user_id: 1784140, permissions: [] } },
       'GET https://graph.instagram.com/access_token': { body: { access_token: 'IGAA-long', token_type: 'bearer', expires_in: 5_184_000 } },
       [`GET ${GRAPH}/me`]: {
         body: { user_id: '17841400000000001', username: 'maya.bakes', name: 'Maya Bakes', profile_picture_url: 'https://cdn/p.jpg', account_type: 'BUSINESS' },

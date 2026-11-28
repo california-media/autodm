@@ -40,6 +40,12 @@ interface MediaItem {
 
 const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
 
+function formEncode(body: Record<string, unknown>): string {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(body)) params.set(k, String(v))
+  return params.toString()
+}
+
 function kindOf(item: MediaItem): ProviderPost['kind'] {
   if (item.media_product_type === 'REELS') return 'reel'
   if (item.media_product_type === 'STORY') return 'story'
@@ -70,9 +76,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     graphRequest<T>(fetchImpl, withQuery(`${graph}${path}`, { access_token: ctx.accessToken }), {
       method: 'POST',
       headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
-      body: form
-        ? new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)])).toString()
-        : JSON.stringify(body),
+      body: form ? formEncode(body) : JSON.stringify(body),
     })
 
   return {
