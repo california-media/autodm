@@ -18,9 +18,11 @@
     "db:indexes": "node --env-file-if-exists=../../.env.local --import tsx src/db/ensure-indexes.cli.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1179.0",
     "mongodb": "^7.9.1",
     "pino": "^10.4.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@autodm/shared": "*"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.4.0"
