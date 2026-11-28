@@ -22,6 +22,17 @@ describe('index registry', () => {
     ).not.toThrow()
   })
 
+  it('allows a documented cross-tenant index (e.g. global uniqueness)', () => {
+    expect(() =>
+      assertTenantIndexes([
+        { collection: 'c', key: { a: 1 }, options: { name: 'x' }, tenant: true, crossTenant: { reason: 'one owner only' } },
+      ]),
+    ).not.toThrow()
+    expect(() =>
+      assertTenantIndexes([{ collection: 'c', key: { a: 1 }, options: { name: 'x' }, tenant: true, crossTenant: { reason: '' } }]),
+    ).toThrow()
+  })
+
   it('every registered index passes the tenant rule', () => {
     expect(() => assertTenantIndexes(INDEXES)).not.toThrow()
   })

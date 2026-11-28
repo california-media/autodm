@@ -1,0 +1,150 @@
+import { closeMongo, ObjectId } from '@autodm/core/db'
+import { accountListSchema, auditPageSchema, connectStartResponseSchema, overviewSchema, providerCatalogSchema } from '@autodm/shared'
+import type { Db } from 'mongodb'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { APP_ORIGIN, createHarness } from '../testing/harness.ts'
+import type { Harness } from '../testing/harness.ts'
+
+let h: Harness
+let db: Db
+let ana: string
+let bob: string
+let cy: string
+let slugA: string
+let slugB: string
+
+async function startConnect(cookie: string, slug: string): Promise<string> {
+  const res = await h.request(`/v1/w/${slug}/accounts/connect`, { cookie, body: { provider: 'mock' } })
+  expect(res.status).toBe(200)
+  const { url } = connectStartResponseSchema.parse(await res.json())
+  return new URL(url).searchParams.get('state') ?? ''
+}
+
+async function callback(cookie: string, query: string): Promise<string | null> {
+  const res = await h.request(`/v1/oauth/mock/callback?${query}`, { cookie, redirect: 'manual' })
+  expect(res.status).toBe(302)
+  return res.headers.get('location')
+}
+
+async function connect(cookie: string, slug: string, username: string) {
+  const state = await startConnect(cookie, slug)
+  return callback(cookie, `code=mock_${username}&state=${state}`)
+}
+
+const accounts = async (cookie: string, slug: string) =>
+  accountListSchema.parse(await (await h.request(`/v1/w/${slug}/accounts`, { cookie })).json()).accounts
+
+beforeAll(async () => {
+  h = await createHarness()
+  db = await h.data.db()
+  ana = await h.signUpVerified('Ana', 'ana@x.test')
+  bob = await h.signUpVerified('Bob', 'bob@x.test')
+  cy = await h.signUpVerified('Cy', 'cy@x.test')
+  const a = await h.createWorkspace(ana, 'Maya Bakes')
+  slugA = a.slug
+  slugB = (await h.createWorkspace(bob, 'Bob Shop')).slug
+  const cyUser = await h.data.system<{ _id: ObjectId }>('user').findOne({ email: 'cy@x.test' })
+  await h.data.system('member').insertOne({ organizationId: new ObjectId(a.id), userId: cyUser?._id, role: 'member', createdAt: new Date() })
+})
+afterAll(closeMongo)
+
+describe('connecting the practice Instagram account', () => {
+  it('connects through the full OAuth-shaped flow and never exposes the token', async () => {
+    expect(await connect(ana, slugA, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugA}/accounts?connect=connected`)
+    const list = await accounts(ana, slugA)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ provider: 'mock', username: 'maya.bakes', status: 'active' })
+    expect(list[0]?.capabilities).toContain('private_reply')
+    expect(JSON.stringify(list)).not.toMatch(/token|ciphertext/i)
+
+    const raw = await db.collection('social_accounts').findOne({ providerAccountId: 'mock:maya.bakes' })
+    expect(raw?.token?.ciphertext).toBeTruthy()
+    expect(raw?.token?.keyId).toBe('k1')
+  })
+
+  it('marks the checklist step done and logs the connection', async () => {
+    const overview = overviewSchema.parse(await (await h.request(`/v1/w/${slugA}/overview`, { cookie: ana })).json())
+    expect(overview.checklist.accountConnected).toBe(true)
+    expect(overview.accounts).toBe(1)
+    const audit = auditPageSchema.parse(await (await h.request(`/v1/w/${slugA}/audit`, { cookie: ana })).json())
+    expect(audit.items[0]).toMatchObject({ action: 'account.connected', meta: { username: 'maya.bakes' } })
+  })
+})
+
+describe('state protection', () => {
+  it('refuses a reused state', async () => {
+    const state = await startConnect(ana, slugA)
+    await callback(ana, `code=mock_reuse.one&state=${state}`)
+    expect(await callback(ana, `code=mock_reuse.one&state=${state}`)).toBe(`${APP_ORIGIN}/app?connect=invalid_state`)
+  })
+
+  it("refuses a state completed by someone else's session", async () => {
+    const state = await startConnect(ana, slugA)
+    expect(await callback(bob, `code=mock_steal.me&state=${state}`)).toBe(`${APP_ORIGIN}/app?connect=invalid_state`)
+    expect((await accounts(bob, slugB)).some((a) => a.username === 'steal.me')).toBe(false)
+  })
+
+  it('refuses an expired state', async () => {
+    const state = await startConnect(ana, slugA)
+    await db.collection('oauth_states').updateOne({ _id: state as never }, { $set: { expiresAt: new Date(Date.now() - 1000) } })
+    expect(await callback(ana, `code=mock_late.one&state=${state}`)).toBe(`${APP_ORIGIN}/app?connect=invalid_state`)
+  })
+
+  it('refuses when the person lost access to the workspace mid-flow', async () => {
+    const state = await startConnect(ana, slugA)
+    const anaUser = await h.data.system<{ _id: ObjectId }>('user').findOne({ email: 'ana@x.test' })
+    const member = await h.data.system<{ _id: ObjectId }>('member').findOne({ userId: anaUser?._id })
+    await h.data.system('member').deleteOne({ _id: member?._id })
+    expect(await callback(ana, `code=mock_gone.one&state=${state}`)).toBe(`${APP_ORIGIN}/app?connect=not_found`)
+    await h.data.system('member').insertOne({ ...member })
+  })
+
+  it('reports a cancelled consent', async () => {
+    const state = await startConnect(ana, slugA)
+    expect(await callback(ana, `error=access_denied&state=${state}`)).toBe(`${APP_ORIGIN}/w/${slugA}/accounts?connect=cancelled`)
+  })
+})
+
+describe('one workspace per account, one trial per account', () => {
+  it('rejects an account already connected to another workspace', async () => {
+    expect(await connect(bob, slugB, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugB}/accounts?connect=account_in_use`)
+  })
+
+  it('rejects a second free trial for the same account after it moves', async () => {
+    const [maya] = (await accounts(ana, slugA)).filter((a) => a.username === 'maya.bakes')
+    expect((await h.request(`/v1/w/${slugA}/accounts/${maya?.id}`, { method: 'DELETE', cookie: ana })).status).toBe(204)
+    expect(await connect(bob, slugB, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugB}/accounts?connect=trial_already_used`)
+  })
+
+  it('lets the original workspace reconnect it', async () => {
+    expect(await connect(ana, slugA, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugA}/accounts?connect=connected`)
+    expect(await connect(ana, slugA, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugA}/accounts?connect=connected`)
+    expect((await accounts(ana, slugA)).filter((a) => a.username === 'maya.bakes')).toHaveLength(1)
+  })
+})
+
+describe('permissions and catalog', () => {
+  it('lets agents view but not connect or disconnect', async () => {
+    expect((await accounts(cy, slugA)).length).toBeGreaterThan(0)
+    expect((await h.request(`/v1/w/${slugA}/accounts/connect`, { cookie: cy, body: { provider: 'mock' } })).status).toBe(403)
+    const [first] = await accounts(cy, slugA)
+    expect((await h.request(`/v1/w/${slugA}/accounts/${first?.id}`, { method: 'DELETE', cookie: cy })).status).toBe(403)
+  })
+
+  it("can't touch another workspace's accounts", async () => {
+    const [first] = await accounts(ana, slugA)
+    expect((await h.request(`/v1/w/${slugB}/accounts/${first?.id}`, { method: 'DELETE', cookie: bob })).status).toBe(404)
+    expect((await accounts(ana, slugA)).some((a) => a.id === first?.id)).toBe(true)
+  })
+
+  it('refuses platforms that are not available and lists the catalog', async () => {
+    expect((await h.request(`/v1/w/${slugA}/accounts/connect`, { cookie: ana, body: { provider: 'instagram' } })).status).toBe(404)
+    const catalog = providerCatalogSchema.parse(await (await h.request(`/v1/w/${slugA}/providers`, { cookie: ana })).json())
+    expect(catalog.providers.find((p) => p.id === 'instagram')?.available).toBe(false)
+  })
+
+  it('sends signed-out visitors of the callback to sign in', async () => {
+    const res = await h.request('/v1/oauth/mock/callback?code=mock_x.y.z&state=abc', { redirect: 'manual' })
+    expect(res.headers.get('location')).toBe(`${APP_ORIGIN}/sign-in`)
+  })
+})

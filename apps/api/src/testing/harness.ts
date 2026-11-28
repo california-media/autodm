@@ -3,7 +3,7 @@ import { createAuth } from '@autodm/core/auth'
 import type { Auth } from '@autodm/core/auth'
 import { createDataAccess } from '@autodm/core/data'
 import type { DataAccess } from '@autodm/core/data'
-import { getMongoClient } from '@autodm/core/db'
+import { ensureIndexes, getMongoClient } from '@autodm/core/db'
 import { loadEnv } from '@autodm/core/env'
 import type { Env } from '@autodm/core/env'
 import { createLogger } from '@autodm/core/log'
@@ -65,6 +65,7 @@ export async function createHarness(overrides: Record<string, string> = {}): Pro
   const logger = createLogger({ level: 'fatal' })
   const client = await getMongoClient(env.MONGODB_URI)
   const db = client.db(env.MONGODB_DB)
+  await ensureIndexes(db)
   const data = await createDataAccess(async () => db)
   const mailer = new DevMailer({ data, logger })
   const auth = createAuth({ db, client, env, mailer, hooks: organizationHooks(data) })

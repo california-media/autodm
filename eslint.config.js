@@ -74,7 +74,9 @@ export default tseslint.config(
   },
   {
     // Apps get data through DataAccess (forOrg/system); raw collection access is core-only.
+    // Tests and the test harness may inspect raw documents.
     files: ['apps/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**'],
     rules: {
       'no-restricted-syntax': [
         'error',

@@ -17,7 +17,9 @@
     "./security": "./src/security/index.ts",
     "./auth": "./src/auth/index.ts",
     "./workspaces": "./src/workspaces/index.ts",
-    "./audit": "./src/audit/index.ts"
+    "./audit": "./src/audit/index.ts",
+    "./providers": "./src/providers/index.ts",
+    "./accounts": "./src/accounts/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

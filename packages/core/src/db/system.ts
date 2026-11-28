@@ -9,6 +9,9 @@ export const SYSTEM_COLLECTIONS = [
   'user',
   'organization',
   'member',
+  // Connect flow: one-time OAuth states and the one-trial-per-account ledger (cross-workspace by design).
+  'oauth_states',
+  'trial_claims',
 ] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]

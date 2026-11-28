@@ -1,0 +1,182 @@
+import type { ConnectedAccount, ProviderId } from '@autodm/shared'
+import { recordAudit } from '../audit/service.ts'
+import type { DataAccess } from '../data/access.ts'
+import { ObjectId } from '../db/index.ts'
+import type { TenantDoc, TenantScope } from '../db/index.ts'
+import { AppError, NotFoundError } from '../errors.ts'
+import type { Logger } from '../log.ts'
+import { capabilitiesFor } from '../providers/registry.ts'
+import type { ConnectedIdentity, OAuthProvider } from '../providers/types.ts'
+import { decryptSecret, encryptSecret } from '../security/crypto.ts'
+import type { EncryptedSecret, Keyring } from '../security/crypto.ts'
+
+export type SocialAccountDoc = TenantDoc & {
+  provider: ProviderId
+  providerAccountId: string
+  username: string
+  displayName: string
+  avatarUrl: string | null
+  status: 'active' | 'expired' | 'revoked' | 'error'
+  scopes: string[]
+  token: EncryptedSecret
+  tokenExpiresAt: Date | null
+  connectedAt: Date
+  connectedBy: string
+  updatedAt: Date
+}
+
+interface TrialClaimDoc {
+  provider: ProviderId
+  providerAccountId: string
+  orgId: ObjectId
+  claimedAt: Date
+}
+
+export interface AccountsDeps {
+  data: DataAccess
+  keyring: Keyring
+  logger: Logger
+}
+
+const DUPLICATE_KEY = 11000
+const OBJECT_ID_HEX = /^[0-9a-f]{24}$/i
+
+const accountsOf = (scope: TenantScope) => scope.collection<SocialAccountDoc>('social_accounts')
+
+const inUse = () =>
+  new AppError('This account is already connected to another workspace', { code: 'account_in_use', httpStatus: 409 })
+
+/**
+ * Stores a newly authorized account. Rules (spec §8.2, §12.1):
+ * - an account belongs to one workspace at a time → `account_in_use`
+ * - one free trial per social account → `trial_already_used` (paid workspaces bypass this once billing exists)
+ * - reconnecting in the same workspace refreshes the profile and token.
+ */
+export async function completeConnect(
+  deps: AccountsDeps,
+  opts: { orgId: ObjectId; userId: string; provider: ProviderId; identity: ConnectedIdentity },
+): Promise<{ accountId: string; reconnected: boolean }> {
+  const { orgId, userId, provider, identity } = opts
+  const scope = deps.data.forOrg(orgId)
+  const accounts = accountsOf(scope)
+  const now = new Date()
+  const profile = {
+    username: identity.username,
+    displayName: identity.displayName,
+    avatarUrl: identity.avatarUrl,
+    scopes: identity.scopes,
+    token: encryptSecret(identity.accessToken, deps.keyring),
+    tokenExpiresAt: identity.tokenExpiresAt,
+    status: 'active' as const,
+    updatedAt: now,
+  }
+
+  const existing = await accounts.findOne({ provider, providerAccountId: identity.providerAccountId })
+  if (existing) {
+    await accounts.updateOne({ _id: existing._id }, { $set: profile })
+    await audit(scope, userId, existing._id, identity, provider, true)
+    return { accountId: existing._id.toHexString(), reconnected: true }
+  }
+
+  // Cross-workspace checks read existence only, never another workspace's data.
+  const db = await deps.data.db()
+  const elsewhere = await db
+    .collection('social_accounts')
+    .findOne({ provider, providerAccountId: identity.providerAccountId, orgId: { $ne: orgId } }, { projection: { _id: 1 } })
+  if (elsewhere) throw inUse()
+
+  const claims = deps.data.system<TrialClaimDoc>('trial_claims')
+  const claim = await claims.findOne({ provider, providerAccountId: identity.providerAccountId })
+  if (claim && !claim.orgId.equals(orgId)) {
+    throw new AppError('This account already used its free trial', { code: 'trial_already_used', httpStatus: 409 })
+  }
+
+  let accountId: ObjectId
+  try {
+    accountId = await accounts.insertOne({
+      provider,
+      providerAccountId: identity.providerAccountId,
+      ...profile,
+      connectedAt: now,
+      connectedBy: userId,
+    })
+  } catch (err) {
+    // Two workspaces racing for the same account: the unique index decides.
+    if ((err as { code?: number }).code === DUPLICATE_KEY) throw inUse()
+    throw err
+  }
+
+  await claims.updateOne(
+    { provider, providerAccountId: identity.providerAccountId },
+    { $setOnInsert: { orgId, claimedAt: now } },
+    { upsert: true },
+  )
+  await audit(scope, userId, accountId, identity, provider, false)
+  return { accountId: accountId.toHexString(), reconnected: false }
+}
+
+async function audit(
+  scope: TenantScope,
+  userId: string,
+  accountId: ObjectId,
+  identity: ConnectedIdentity,
+  provider: ProviderId,
+  reconnected: boolean,
+): Promise<void> {
+  await recordAudit(scope, {
+    actorId: userId,
+    actorType: 'user',
+    action: 'account.connected',
+    target: { type: 'social_account', id: accountId.toHexString() },
+    meta: { username: identity.username, provider, ...(reconnected ? { reconnected: true } : {}) },
+  })
+}
+
+export function toConnectedAccount(doc: SocialAccountDoc): ConnectedAccount {
+  return {
+    id: doc._id.toHexString(),
+    provider: doc.provider,
+    username: doc.username,
+    displayName: doc.displayName,
+    avatarUrl: doc.avatarUrl,
+    status: doc.status,
+    connectedAt: doc.connectedAt.toISOString(),
+    capabilities: capabilitiesFor(doc.provider),
+  }
+}
+
+export async function listAccounts(scope: TenantScope): Promise<ConnectedAccount[]> {
+  const docs = await accountsOf(scope).find({}).sort({ connectedAt: 1 }).toArray()
+  return docs.map(toConnectedAccount)
+}
+
+export async function disconnectAccount(
+  deps: AccountsDeps & { provider: (id: ProviderId) => OAuthProvider | null },
+  scope: TenantScope,
+  id: string,
+  actorId: string,
+): Promise<void> {
+  if (!OBJECT_ID_HEX.test(id)) throw new NotFoundError('Account not found')
+  const accounts = accountsOf(scope)
+  const doc = await accounts.findOne({ _id: new ObjectId(id) })
+  if (!doc) throw new NotFoundError('Account not found')
+
+  const provider = deps.provider(doc.provider)
+  if (provider) {
+    try {
+      await provider.revoke(decryptSecret(doc.token, deps.keyring))
+    } catch (err) {
+      // Best effort: the account is removed here even if the platform didn't confirm.
+      deps.logger.warn({ err, provider: doc.provider }, 'revoke failed; removing account anyway')
+    }
+  }
+
+  await accounts.deleteOne({ _id: doc._id })
+  await recordAudit(scope, {
+    actorId,
+    actorType: 'user',
+    action: 'account.disconnected',
+    target: { type: 'social_account', id },
+    meta: { username: doc.username, provider: doc.provider },
+  })
+}

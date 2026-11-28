@@ -1,0 +1,37 @@
+import type { Capability, ProviderCatalog, ProviderId } from '@autodm/shared'
+import type { Env } from '../env.ts'
+import { NotFoundError } from '../errors.ts'
+import { INSTAGRAM_CAPABILITIES, createMockProvider } from './mock.ts'
+import type { OAuthProvider } from './types.ts'
+
+type Catalog = ProviderCatalog['providers']
+
+/** Real platforms are listed honestly as not available until their integration ships. */
+const PLANNED: Catalog = [
+  { id: 'instagram', name: 'Instagram', available: false, reason: 'Available soon' },
+  { id: 'facebook', name: 'Facebook Page', available: false, reason: 'Available soon' },
+  { id: 'whatsapp', name: 'WhatsApp Business', available: false, reason: 'Coming later' },
+  { id: 'youtube', name: 'YouTube', available: false, reason: 'Coming later' },
+  { id: 'tiktok', name: 'TikTok', available: false, reason: 'Coming later' },
+  { id: 'linkedin', name: 'LinkedIn', available: false, reason: 'Coming later' },
+  { id: 'x', name: 'X', available: false, reason: 'Coming later' },
+]
+
+type ProviderEnv = Pick<Env, 'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER'>
+
+export function providerCatalog(env: ProviderEnv): ProviderCatalog {
+  const mock: Catalog = env.ENABLE_MOCK_PROVIDER
+    ? [{ id: 'mock', name: 'Test Instagram (practice account)', available: true, reason: null }]
+    : []
+  return { providers: [...mock, ...PLANNED] }
+}
+
+export function getProvider(env: ProviderEnv, id: ProviderId): OAuthProvider {
+  if (id === 'mock' && env.ENABLE_MOCK_PROVIDER) return createMockProvider(env)
+  throw new NotFoundError('That platform is not available yet')
+}
+
+/** Capabilities shown for a stored account, even if its provider can't start new connections. */
+export function capabilitiesFor(id: ProviderId): Capability[] {
+  return id === 'mock' || id === 'instagram' ? [...INSTAGRAM_CAPABILITIES] : []
+}

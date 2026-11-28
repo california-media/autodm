@@ -6,6 +6,8 @@ export interface IndexSpec {
   options?: CreateIndexesOptions & { name: string }
   /** Tenant-owned collection: the index must lead with orgId. */
   tenant: boolean
+  /** A deliberate cross-workspace index (e.g. global uniqueness). Exempt from the orgId rule; say why. */
+  crossTenant?: { reason: string }
 }
 
 export const INDEXES: IndexSpec[] = [
@@ -23,11 +25,29 @@ export const INDEXES: IndexSpec[] = [
   },
   { collection: 'dev_mailbox', key: { to: 1, createdAt: -1 }, options: { name: 'to_createdAt' }, tenant: false },
   { collection: 'audit_logs', key: { orgId: 1, _id: -1 }, options: { name: 'org_newest' }, tenant: true },
+  {
+    collection: 'social_accounts',
+    key: { provider: 1, providerAccountId: 1 },
+    options: { name: 'one_workspace_per_account', unique: true },
+    tenant: true,
+    crossTenant: { reason: 'a social account may be connected to one workspace only' },
+  },
+  { collection: 'social_accounts', key: { orgId: 1, provider: 1 }, options: { name: 'org_provider' }, tenant: true },
+  {
+    collection: 'trial_claims',
+    key: { provider: 1, providerAccountId: 1 },
+    options: { name: 'one_trial_per_account', unique: true },
+    tenant: false,
+  },
+  { collection: 'oauth_states', key: { expiresAt: 1 }, options: { name: 'ttl_expiresAt', expireAfterSeconds: 0 }, tenant: false },
 ]
 
 export function assertTenantIndexes(specs: IndexSpec[]): void {
   for (const spec of specs) {
-    if (spec.tenant && Object.keys(spec.key)[0] !== 'orgId') {
+    if (spec.crossTenant !== undefined && !spec.crossTenant.reason.trim()) {
+      throw new Error(`Cross-tenant index ${spec.collection}.${spec.options?.name ?? ''} must give a reason`)
+    }
+    if (spec.tenant && !spec.crossTenant && Object.keys(spec.key)[0] !== 'orgId') {
       const indexName = spec.options?.name ?? JSON.stringify(spec.key)
       throw new Error(`Tenant index ${spec.collection}.${indexName} must lead with orgId`)
     }
