@@ -1,10 +1,40 @@
 {
   "app": {
-    "name": "AutoDM"
+    "name": "AutoDM",
+    "home": "AutoDM home"
   },
   "landing": {
+    "metaTitle": "AutoDM: reply to every Instagram comment in seconds",
     "title": "Turn every comment into a conversation.",
-    "subtitle": "AutoDM replies to your Instagram comments and sends a personal message right away, so nobody who asks is left waiting."
+    "subtitle": "AutoDM replies to your Instagram comments and sends a personal message right away, so nobody who asks is left waiting.",
+    "status": "Opening soon",
+    "benefitsHeading": "What AutoDM does for you",
+    "benefits": {
+      "instant": {
+        "title": "Reply the moment someone comments",
+        "body": "Choose a post and a keyword like PRICE. AutoDM answers in the comments and sends the details by private message within seconds."
+      },
+      "voice": {
+        "title": "Messages that sound like you",
+        "body": "Describe your tone once. Replies are written from your own product details, and prices are never made up."
+      },
+      "followers": {
+        "title": "Share the good stuff with followers",
+        "body": "Ask people to follow you first, then send the link as soon as Instagram confirms they did."
+      }
+    },
+    "scene": {
+      "label": "Example: a comment on a Reel gets a public reply and a private message",
+      "post": "On your latest Reel",
+      "commenter": "maya.bakes",
+      "comment": "PRICE 🙌",
+      "account": "yourshop",
+      "reply": "Sent you the details by DM 💌",
+      "dm": "Hi Maya! Here's the full price list. Want me to hold a box of 12 for Saturday?",
+      "link": "yourshop.com/prices",
+      "sent": "Sent automatically"
+    },
+    "footer": "© {{year}} AutoDM"
   },
   "notFound": {
     "title": "This page doesn't exist",

@@ -2,7 +2,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import type { Plugin } from 'vite'
+import type { Connect, Plugin } from 'vite'
+import { isMarketingPath } from './src/marketing/paths.ts'
 import { NO_FLASH_SCRIPT } from './src/theme/no-flash.ts'
 
 /** Inlines the theme script in <head> so the right theme paints before any JS bundle loads. */
@@ -13,7 +14,30 @@ function noFlashScript(): Plugin {
   }
 }
 
+/** `vite preview` mirror of the Hostinger .htaccess: app routes get app.html, marketing pages stay static. */
+function spaFallback(): Plugin {
+  const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
+    const url = new URL(req.url ?? '/', 'http://local')
+    const isPage = (req.method === 'GET' || req.method === 'HEAD') && !/\.[a-z0-9]+$/i.test(url.pathname)
+    const isInternal = /^\/(@|assets\/|src\/|node_modules\/)/.test(url.pathname)
+    if (isPage && !isInternal && !isMarketingPath(url.pathname)) req.url = '/app.html'
+    next()
+  }
+  return {
+    name: 'autodm:spa-fallback',
+    configurePreviewServer: (server) => {
+      server.middlewares.use(rewrite)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss(), noFlashScript()],
+  plugins: [
+    tanstackRouter({ target: 'react', autoCodeSplitting: true, routeFileIgnorePattern: '\\.test\\.' }),
+    react(),
+    tailwindcss(),
+    noFlashScript(),
+    spaFallback(),
+  ],
   build: { manifest: true },
 })
