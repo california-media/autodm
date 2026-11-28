@@ -1,0 +1,20 @@
+{
+  "app": {
+    "name": "AutoDM"
+  },
+  "landing": {
+    "title": "Turn every comment into a conversation.",
+    "subtitle": "AutoDM replies to your Instagram comments and sends a personal message right away, so nobody who asks is left waiting."
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "body": "Check the address, or go back to the home page.",
+    "home": "Go to the home page"
+  },
+  "theme": {
+    "label": "Change theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match my device"
+  }
+}
