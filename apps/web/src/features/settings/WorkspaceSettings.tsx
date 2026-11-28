@@ -16,14 +16,16 @@ export function WorkspaceSettings({ workspace }: { workspace: Workspace }) {
   const queryClient = useQueryClient()
   const editable = canManageWorkspace(workspace.role)
   const zones = useMemo(() => [...timeZones()].sort(), [])
+  // What's saved on the server; compared against the inputs to know what changed.
+  const [baseline, setBaseline] = useState({ name: workspace.name, timezone: workspace.timezone })
   const [name, setName] = useState(workspace.name)
   const [timezone, setTimezone] = useState(workspace.timezone)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const changes = {
-    ...(name.trim() !== workspace.name ? { name } : {}),
-    ...(timezone !== workspace.timezone ? { timezone } : {}),
+    ...(name.trim() !== baseline.name ? { name } : {}),
+    ...(timezone !== baseline.timezone ? { timezone } : {}),
   }
   const dirty = Object.keys(changes).length > 0
 
@@ -33,6 +35,8 @@ export function WorkspaceSettings({ workspace }: { workspace: Workspace }) {
       return apiFetch(`/v1/w/${workspace.slug}`, workspaceSchema, { method: 'PATCH', body: JSON.stringify(patch) })
     },
     onSuccess: async (fresh) => {
+      setBaseline({ name: fresh.name, timezone: fresh.timezone })
+      setName(fresh.name)
       queryClient.setQueryData(['workspace', workspace.slug], fresh)
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       setSaved(true)

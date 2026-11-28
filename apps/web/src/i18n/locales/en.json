@@ -238,7 +238,35 @@
   "accounts": {
     "title": "Connected accounts",
     "subtitle": "The social accounts AutoDM can reply from.",
-    "loadError": "Couldn't load your accounts. Try again in a moment."
+    "loadError": "Couldn't load your accounts. Try again in a moment.",
+    "add": "Add account",
+    "emptyTitle": "No accounts yet",
+    "empty": "Connect your Instagram account to start replying to comments automatically.",
+    "connectedOn": "Connected {{date}}",
+    "canDo": "What this account can do",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect @{{username}}?",
+    "disconnectBody": "Automations on this account will stop. You can connect it again later.",
+    "disconnectConfirm": "Disconnect account",
+    "disconnected": "@{{username}} disconnected.",
+    "addTitle": "Add an account",
+    "addBody": "Choose the platform to connect. AutoDM only uses official, approved connections.",
+    "status": {
+      "active": "Connected",
+      "expired": "Needs reconnecting",
+      "revoked": "Access removed",
+      "error": "Problem"
+    },
+    "readOnly": "Only owners and admins can connect or disconnect accounts.",
+    "result": {
+      "connected": "Instagram connected.",
+      "cancelled": "Connection cancelled.",
+      "account_in_use": "This account is already connected to another workspace.",
+      "trial_already_used": "This account already used its free trial. Choose a plan to connect it here.",
+      "invalid_state": "That link expired. Try connecting again.",
+      "not_found": "You no longer have access to that workspace.",
+      "failed": "Connecting didn't work. Try again in a moment."
+    }
   },
   "settings": {
     "title": "Settings",
@@ -253,6 +281,55 @@
       "name": "Workspace name",
       "timezone": "Time zone",
       "readOnly": "Only owners and admins can change workspace settings."
+    },
+    "security": {
+      "password": {
+        "title": "Password",
+        "body": "Use at least 10 characters. Changing it signs you out on other devices.",
+        "current": "Current password",
+        "new": "New password",
+        "submit": "Change password",
+        "done": "Password changed."
+      },
+      "twoFactor": {
+        "title": "Two-step sign-in",
+        "body": "Ask for a code from an authenticator app (like Google Authenticator or 1Password) when you sign in.",
+        "on": "On",
+        "off": "Off",
+        "enable": "Turn on",
+        "disable": "Turn off",
+        "password": "Confirm your password",
+        "continue": "Continue",
+        "scan": "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.",
+        "manual": "Can't scan? Enter this key instead:",
+        "verify": "Verify and turn on",
+        "backupTitle": "Save your backup codes",
+        "backupBody": "Each code works once if you lose your phone. Store them somewhere safe; they won't be shown again.",
+        "copy": "Copy codes",
+        "copied": "Copied",
+        "download": "Download",
+        "done": "I've saved them",
+        "enabled": "Two-step sign-in is on.",
+        "disabled": "Two-step sign-in is off."
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "body": "Who changed what in this workspace.",
+      "empty": "Nothing has happened here yet.",
+      "loadMore": "Load more",
+      "readOnly": "Only owners and admins can see the activity log.",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "someone": "Someone",
+      "system": "AutoDM",
+      "actions": {
+        "workspace.created": "{{actor}} created the workspace",
+        "workspace.updated": "{{actor}} changed workspace settings",
+        "account.connected": "{{actor}} connected @{{username}}",
+        "account.disconnected": "{{actor}} disconnected @{{username}}"
+      }
     }
   },
   "onboarding": {
@@ -290,5 +367,19 @@
     "allow": "Allow",
     "cancel": "Cancel",
     "invalidLink": "This connection link is invalid. Go back to AutoDM and try again."
+  },
+  "capabilities": {
+    "oauth": "Connected with official access",
+    "list_posts": "See your posts and Reels",
+    "comment_webhooks": "Get new comments the moment they're posted",
+    "comment_polling": "Check for new comments regularly",
+    "public_comment_reply": "Reply to comments publicly",
+    "private_reply": "Send a private reply to people who comment",
+    "dm_in_window": "Send messages within 24 hours of someone messaging you",
+    "dm_outside_window_tagged": "Send limited follow-ups after 24 hours",
+    "dm_webhooks": "Get new messages instantly",
+    "follow_status": "Check if someone follows you, after they message you",
+    "read_receipts": "See when messages are read",
+    "delivery_receipts": "See when messages are delivered"
   }
 }
