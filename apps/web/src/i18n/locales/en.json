@@ -164,5 +164,95 @@
     "open": "Open link",
     "refresh": "Refresh",
     "to": "To"
+  },
+  "nav": {
+    "label": "Main",
+    "overview": "Overview",
+    "automations": "Automations",
+    "aiAgent": "AI Agent",
+    "inbox": "Inbox",
+    "contacts": "Contacts",
+    "analytics": "Analytics",
+    "accounts": "Connected accounts",
+    "knowledge": "Knowledge base",
+    "team": "Team",
+    "billing": "Billing",
+    "settings": "Settings"
+  },
+  "shell": {
+    "openMenu": "Open menu",
+    "workspaces": "Workspaces",
+    "newWorkspace": "New workspace",
+    "switchWorkspace": "Switch workspace",
+    "account": "Your account",
+    "signOut": "Sign out",
+    "theme": "Theme",
+    "trialEnding": "Your free trial ends in {{count}} days.",
+    "trialEndingOne": "Your free trial ends today.",
+    "trialEnded": "Your free trial has ended. Automations are paused until you choose a plan.",
+    "trialAction": "Plans arrive soon"
+  },
+  "overview": {
+    "greeting": {
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
+    "subtitle": "Here's where {{workspace}} stands.",
+    "setup": {
+      "title": "Get AutoDM ready",
+      "progress": "{{done}} of {{total}} done",
+      "done": "Done",
+      "steps": {
+        "connect": {
+          "title": "Connect your Instagram account",
+          "body": "AutoDM needs access to reply to comments and send messages for you.",
+          "action": "Connect Instagram"
+        },
+        "create": {
+          "title": "Create your first automation",
+          "body": "Describe what should happen when someone comments, in your own words."
+        },
+        "test": {
+          "title": "Test it",
+          "body": "Try your automation with a sample comment before anyone sees it."
+        },
+        "activate": {
+          "title": "Turn it on",
+          "body": "Your automation starts replying to real comments."
+        }
+      },
+      "soon": "Coming soon"
+    },
+    "accounts": {
+      "title": "Connected accounts",
+      "none": "No accounts connected yet.",
+      "count_one": "{{count}} account connected",
+      "count_other": "{{count}} accounts connected",
+      "manage": "Manage accounts"
+    },
+    "trialCard": {
+      "title": "Free trial"
+    }
+  },
+  "accounts": {
+    "title": "Connected accounts",
+    "subtitle": "The social accounts AutoDM can reply from.",
+    "loadError": "Couldn't load your accounts. Try again in a moment."
+  },
+  "settings": {
+    "title": "Settings",
+    "tabs": {
+      "workspace": "Workspace",
+      "security": "Security",
+      "activity": "Activity"
+    },
+    "workspace": {
+      "title": "Workspace",
+      "body": "The name your team sees, and the time zone used for schedules and business hours.",
+      "name": "Workspace name",
+      "timezone": "Time zone",
+      "readOnly": "Only owners and admins can change workspace settings."
+    }
   }
 }

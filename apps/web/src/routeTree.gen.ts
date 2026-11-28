@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -19,10 +20,19 @@ import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as DevDesignRouteImport } from './routes/dev/design'
 import { Route as DevMailboxRouteImport } from './routes/dev/mailbox'
+import { Route as WWorkspaceRouteRouteImport } from './routes/w/$workspace/route'
+import { Route as WWorkspaceIndexRouteImport } from './routes/w/$workspace/index'
+import { Route as WWorkspaceAccountsRouteImport } from './routes/w/$workspace/accounts'
+import { Route as WWorkspaceSettingsRouteImport } from './routes/w/$workspace/settings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -70,9 +80,30 @@ const DevMailboxRoute = DevMailboxRouteImport.update({
   path: '/dev/mailbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WWorkspaceRouteRoute = WWorkspaceRouteRouteImport.update({
+  id: '/w/$workspace',
+  path: '/w/$workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WWorkspaceIndexRoute = WWorkspaceIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WWorkspaceRouteRoute,
+} as any)
+const WWorkspaceAccountsRoute = WWorkspaceAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => WWorkspaceRouteRoute,
+} as any)
+const WWorkspaceSettingsRoute = WWorkspaceSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => WWorkspaceRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
@@ -80,11 +111,16 @@ export interface FileRoutesByFullPath {
   '/spike': typeof SpikeRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
+  '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
+  '/w/$workspace/': typeof WWorkspaceIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
@@ -94,10 +130,14 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
+  '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
+  '/w/$workspace': typeof WWorkspaceIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
@@ -105,13 +145,18 @@ export interface FileRoutesById {
   '/spike': typeof SpikeRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
+  '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
+  '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
+  '/w/$workspace/': typeof WWorkspaceIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/app'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
@@ -119,11 +164,16 @@ export interface FileRouteTypes {
     | '/spike'
     | '/two-factor'
     | '/verify-email'
+    | '/w/$workspace'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/w/$workspace/accounts'
+    | '/w/$workspace/settings'
+    | '/w/$workspace/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/app'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
@@ -133,9 +183,13 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/w/$workspace/accounts'
+    | '/w/$workspace/settings'
+    | '/w/$workspace'
   id:
     | '__root__'
     | '/'
+    | '/app'
     | '/forgot-password'
     | '/reset-password'
     | '/sign-in'
@@ -143,12 +197,17 @@ export interface FileRouteTypes {
     | '/spike'
     | '/two-factor'
     | '/verify-email'
+    | '/w/$workspace'
     | '/dev/design'
     | '/dev/mailbox'
+    | '/w/$workspace/accounts'
+    | '/w/$workspace/settings'
+    | '/w/$workspace/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignInRoute: typeof SignInRoute
@@ -156,6 +215,7 @@ export interface RootRouteChildren {
   SpikeRoute: typeof SpikeRoute
   TwoFactorRoute: typeof TwoFactorRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  WWorkspaceRouteRoute: typeof WWorkspaceRouteRouteWithChildren
   DevDesignRoute: typeof DevDesignRoute
   DevMailboxRoute: typeof DevMailboxRoute
 }
@@ -167,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -232,11 +299,56 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevMailboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/w/$workspace': {
+      id: '/w/$workspace'
+      path: '/w/$workspace'
+      fullPath: '/w/$workspace'
+      preLoaderRoute: typeof WWorkspaceRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/w/$workspace/': {
+      id: '/w/$workspace/'
+      path: '/'
+      fullPath: '/w/$workspace/'
+      preLoaderRoute: typeof WWorkspaceIndexRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
+    '/w/$workspace/accounts': {
+      id: '/w/$workspace/accounts'
+      path: '/accounts'
+      fullPath: '/w/$workspace/accounts'
+      preLoaderRoute: typeof WWorkspaceAccountsRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
+    '/w/$workspace/settings': {
+      id: '/w/$workspace/settings'
+      path: '/settings'
+      fullPath: '/w/$workspace/settings'
+      preLoaderRoute: typeof WWorkspaceSettingsRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
   }
 }
 
+interface WWorkspaceRouteRouteChildren {
+  WWorkspaceAccountsRoute: typeof WWorkspaceAccountsRoute
+  WWorkspaceSettingsRoute: typeof WWorkspaceSettingsRoute
+  WWorkspaceIndexRoute: typeof WWorkspaceIndexRoute
+}
+
+const WWorkspaceRouteRouteChildren: WWorkspaceRouteRouteChildren = {
+  WWorkspaceAccountsRoute: WWorkspaceAccountsRoute,
+  WWorkspaceSettingsRoute: WWorkspaceSettingsRoute,
+  WWorkspaceIndexRoute: WWorkspaceIndexRoute,
+}
+
+const WWorkspaceRouteRouteWithChildren = WWorkspaceRouteRoute._addFileChildren(
+  WWorkspaceRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignInRoute: SignInRoute,
@@ -244,6 +356,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpikeRoute: SpikeRoute,
   TwoFactorRoute: TwoFactorRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  WWorkspaceRouteRoute: WWorkspaceRouteRouteWithChildren,
   DevDesignRoute: DevDesignRoute,
   DevMailboxRoute: DevMailboxRoute,
 }
