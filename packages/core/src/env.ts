@@ -21,6 +21,39 @@ export const envShape = {
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  BETTER_AUTH_SECRET: z.string().min(32, 'Must be at least 32 characters'),
+  TOKEN_ENCRYPTION_KEYS: z
+    .string()
+    .refine(isValidKeyring, 'Must be a comma list of keyId:base64 entries, each decoding to 32 bytes'),
+  MAIL_DRIVER: z.enum(['dev', 'smtp']).default('dev'),
+  MAIL_FROM: z.string().min(3).default('AutoDM <no-reply@localhost>'),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASS: z.string().min(1).optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  ENABLE_MOCK_PROVIDER: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+}
+
+const KEY_ID = /^[A-Za-z0-9_-]{1,32}$/
+
+/** `id:base64` entries; the first is the active key. Each key must be exactly 32 bytes (AES-256). */
+function isValidKeyring(spec: string): boolean {
+  const entries = spec.split(',').map((e) => e.trim())
+  return (
+    entries.length > 0 &&
+    entries.every((entry) => {
+      const sep = entry.indexOf(':')
+      if (sep <= 0) return false
+      const id = entry.slice(0, sep)
+      const key = entry.slice(sep + 1)
+      return KEY_ID.test(id) && /^[A-Za-z0-9+/]+={0,2}$/.test(key) && Buffer.from(key, 'base64').length === 32
+    })
+  )
 }
 
 export const envSchema = z.object(envShape).superRefine((env, ctx) => {
@@ -29,6 +62,22 @@ export const envSchema = z.object(envShape).superRefine((env, ctx) => {
   }
   if (env.STAGE !== 'local' && !env.ORIGIN_VERIFY_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['ORIGIN_VERIFY_SECRET'], message: 'Required when STAGE is not local' })
+  }
+  // Dev-only features must never be reachable on a deployed stage.
+  if (env.MAIL_DRIVER === 'dev' && env.STAGE !== 'local') {
+    ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'Only allowed when STAGE=local' })
+  }
+  if (env.ENABLE_MOCK_PROVIDER && env.STAGE === 'prod') {
+    ctx.addIssue({ code: 'custom', path: ['ENABLE_MOCK_PROVIDER'], message: 'Not allowed when STAGE=prod' })
+  }
+  if (env.MAIL_DRIVER === 'smtp') {
+    for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required when MAIL_DRIVER=smtp' })
+    }
+  }
+  if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+    const missing = env.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'
+    ctx.addIssue({ code: 'custom', path: [missing], message: 'Set both Google values or neither' })
   }
 })
 

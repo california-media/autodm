@@ -25,6 +25,8 @@ function makeEnv(overrides: Record<string, string> = {}): Env {
     APP_VERSION: '1.2.3',
     COOKIE_DOMAIN: '.example.test',
     ENABLE_SPIKE_ROUTES: 'true',
+    BETTER_AUTH_SECRET: 'b'.repeat(32),
+    TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
     ...overrides,
   })
 }
@@ -115,7 +117,14 @@ describe('spike routes', () => {
   })
 
   it('omits Domain when COOKIE_DOMAIN is unset', async () => {
-    const env = loadEnv({ APP_ORIGIN, API_ORIGIN: 'http://localhost:8787', MONGODB_URI: 'mongodb://x', ENABLE_SPIKE_ROUTES: 'true' })
+    const env = loadEnv({
+      APP_ORIGIN,
+      API_ORIGIN: 'http://localhost:8787',
+      MONGODB_URI: 'mongodb://x',
+      ENABLE_SPIKE_ROUTES: 'true',
+    BETTER_AUTH_SECRET: 'b'.repeat(32),
+    TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
+    })
     const app = createApp({ env, logger, data, queue: new InlineQueue(() => ({}), { logger }) })
     const set = await app.request('/v1/spike/cookie', { method: 'POST', headers: fromApp })
     expect(set.headers.get('set-cookie')).not.toMatch(/Domain=/i)

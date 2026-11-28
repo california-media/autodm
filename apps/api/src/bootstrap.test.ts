@@ -9,6 +9,12 @@ const base = {
   STAGE: 'dev',
   ORIGIN_VERIFY_SECRET: SECRET,
   MONGODB_URI: 'mongodb://from-base',
+  MAIL_DRIVER: 'smtp',
+  SMTP_HOST: 'smtp.example.test',
+  SMTP_USER: 'u',
+  SMTP_PASS: 'p',
+  BETTER_AUTH_SECRET: 'b'.repeat(32),
+  TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
 }
 
 function fakeSsm(pages: GetParametersByPathCommandOutput[]) {

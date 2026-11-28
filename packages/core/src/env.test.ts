@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { EnvError, loadEnv } from './env.ts'
 
+const KEY = Buffer.alloc(32, 7).toString('base64')
 const base = {
-  APP_ORIGIN: 'http://localhost:5173',
+  APP_ORIGIN: 'http://localhost:5180',
   API_ORIGIN: 'http://localhost:8787',
-  MONGODB_URI: 'mongodb://127.0.0.1:27017',
+  MONGODB_URI: 'mongodb://127.0.0.1:27018',
+  BETTER_AUTH_SECRET: 'b'.repeat(32),
+  TOKEN_ENCRYPTION_KEYS: `k1:${KEY}`,
 }
+const s32 = 'x'.repeat(32)
+const smtp = { SMTP_HOST: 'smtp.example.test', SMTP_USER: 'u', SMTP_PASS: 'p' }
 
 describe('loadEnv', () => {
   it('applies local defaults', () => {
@@ -27,9 +32,10 @@ describe('loadEnv', () => {
   })
 
   it('requires ORIGIN_VERIFY_SECRET outside local', () => {
-    expect(() => loadEnv({ ...base, STAGE: 'dev' })).toThrow(/ORIGIN_VERIFY_SECRET/)
-    expect(() => loadEnv({ ...base, STAGE: 'dev', ORIGIN_VERIFY_SECRET: 'short' })).toThrow(/ORIGIN_VERIFY_SECRET/)
-    expect(loadEnv({ ...base, STAGE: 'dev', ORIGIN_VERIFY_SECRET: 'x'.repeat(32) }).STAGE).toBe('dev')
+    const deployed = { ...base, STAGE: 'dev', MAIL_DRIVER: 'smtp', ...smtp }
+    expect(() => loadEnv(deployed)).toThrow(/ORIGIN_VERIFY_SECRET/)
+    expect(() => loadEnv({ ...deployed, ORIGIN_VERIFY_SECRET: 'short' })).toThrow(/ORIGIN_VERIFY_SECRET/)
+    expect(loadEnv({ ...deployed, ORIGIN_VERIFY_SECRET: 'x'.repeat(32) }).STAGE).toBe('dev')
   })
 
   it('requires COOKIE_DOMAIN to start with a dot', () => {
@@ -60,7 +66,7 @@ describe('loadEnv', () => {
     expect(reasonFor({ MONGODB_URI: 'postgres://u:hunter2@x' })).toContain(
       'MONGODB_URI (Must start with mongodb:// or mongodb+srv://)',
     )
-    expect(reasonFor({ STAGE: 'dev', ORIGIN_VERIFY_SECRET: 'sixteen-chars-xx' })).toContain(
+    expect(reasonFor({ STAGE: 'dev', MAIL_DRIVER: 'smtp', ...smtp, ORIGIN_VERIFY_SECRET: 'sixteen-chars-xx' })).toContain(
       'ORIGIN_VERIFY_SECRET (Must be at least 32 characters)',
     )
     expect(reasonFor({ COOKIE_DOMAIN: 'example.com' })).toContain('COOKIE_DOMAIN (Must start with ".")')
@@ -77,6 +83,35 @@ describe('loadEnv', () => {
     expect(env.APP_ORIGIN).toBe('https://app.example.com')
     expect(env.API_ORIGIN).toBe('https://api.example.com')
     expect(() => loadEnv({ ...base, APP_ORIGIN: 'ftp://app.example.com' })).toThrow(/APP_ORIGIN/)
+  })
+
+  it('requires the auth secret and a valid encryption keyring', () => {
+    const { BETTER_AUTH_SECRET: _a, ...noSecret } = base
+    expect(() => loadEnv(noSecret)).toThrow('BETTER_AUTH_SECRET (Required)')
+    expect(() => loadEnv({ ...base, TOKEN_ENCRYPTION_KEYS: 'k1:c2hvcnQ=' })).toThrow(/TOKEN_ENCRYPTION_KEYS/)
+    expect(() => loadEnv({ ...base, TOKEN_ENCRYPTION_KEYS: 'no-colon' })).toThrow(/TOKEN_ENCRYPTION_KEYS/)
+    expect(loadEnv({ ...base, TOKEN_ENCRYPTION_KEYS: `k2:${KEY},k1:${KEY}` }).TOKEN_ENCRYPTION_KEYS).toContain('k2:')
+  })
+
+  it('keeps dev-only features out of deployed stages', () => {
+    expect(loadEnv(base).MAIL_DRIVER).toBe('dev')
+    expect(() => loadEnv({ ...base, STAGE: 'dev', ORIGIN_VERIFY_SECRET: s32 })).toThrow(
+      'MAIL_DRIVER (Only allowed when STAGE=local)',
+    )
+    expect(() =>
+      loadEnv({ ...base, STAGE: 'prod', ORIGIN_VERIFY_SECRET: s32, MAIL_DRIVER: 'smtp', ...smtp, ENABLE_MOCK_PROVIDER: 'true' }),
+    ).toThrow('ENABLE_MOCK_PROVIDER (Not allowed when STAGE=prod)')
+    expect(
+      loadEnv({ ...base, STAGE: 'dev', ORIGIN_VERIFY_SECRET: s32, MAIL_DRIVER: 'smtp', ...smtp, ENABLE_MOCK_PROVIDER: 'true' })
+        .ENABLE_MOCK_PROVIDER,
+    ).toBe(true)
+  })
+
+  it('requires SMTP settings for the smtp driver and Google credentials in pairs', () => {
+    expect(() => loadEnv({ ...base, MAIL_DRIVER: 'smtp' })).toThrow(/SMTP_HOST/)
+    expect(loadEnv({ ...base, MAIL_DRIVER: 'smtp', ...smtp }).SMTP_PORT).toBe(465)
+    expect(() => loadEnv({ ...base, GOOGLE_CLIENT_ID: 'x' })).toThrow(/GOOGLE_CLIENT_SECRET/)
+    expect(() => loadEnv({ ...base, GOOGLE_CLIENT_SECRET: 'x' })).toThrow(/GOOGLE_CLIENT_ID/)
   })
 
   it('reports every invalid key at once', () => {

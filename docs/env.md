@@ -21,6 +21,17 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `SQS_QUEUE_URL` | when `QUEUE_DRIVER=sqs` | — | `https://sqs.eu-central-1.amazonaws.com/123/AutoDm-dev-Api-Jobs` | Lambda env (CDK) |
 | `ORIGIN_VERIFY_SECRET` | when `STAGE` is `dev` or `prod` | — | 32+ random characters | Lambda env (CDK, from the deploy-time variable below) |
 | `ENABLE_SPIKE_ROUTES` | no | `false` | `true` | `.env.local`; Lambda env (CDK) |
+| `BETTER_AUTH_SECRET` | yes | — | 32+ random characters (`openssl rand -base64 32`) | `.env.local`; **SSM** `/autodm/<stage>/BETTER_AUTH_SECRET` |
+| `TOKEN_ENCRYPTION_KEYS` | yes | — | `k1:<base64 of 32 random bytes>` (first entry is the active key; keep old keys listed after it to decrypt older tokens) | `.env.local`; **SSM** |
+| `MAIL_DRIVER` | no | `dev` | `smtp` | `dev` stores emails in the local test inbox and is refused unless `STAGE=local`; deployed stages use `smtp` |
+| `MAIL_FROM` | no | `AutoDM <no-reply@localhost>` | `AutoDM <no-reply@example.com>` | Lambda env (CDK) |
+| `SMTP_HOST` | when `MAIL_DRIVER=smtp` | — | `smtp.hostinger.com` | Lambda env (CDK) |
+| `SMTP_PORT` | no | `465` | `587` | Lambda env (CDK) |
+| `SMTP_USER` | when `MAIL_DRIVER=smtp` | — | `no-reply@example.com` | Lambda env (CDK) |
+| `SMTP_PASS` | when `MAIL_DRIVER=smtp` | — | mailbox password | **SSM** |
+| `GOOGLE_CLIENT_ID` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
+| `GOOGLE_CLIENT_SECRET` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
+| `ENABLE_MOCK_PROVIDER` | no | `false` | `true` | Shows the practice Instagram account for testing; refused when `STAGE=prod` |
 
 ### Lambda-only
 

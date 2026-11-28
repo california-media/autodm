@@ -43,6 +43,12 @@ const handler = createHttpHandler(async () =>
       API_ORIGIN: 'https://api.x.test',
       MONGODB_URI: 'mongodb://unused',
       ORIGIN_VERIFY_SECRET: SECRET,
+      MAIL_DRIVER: 'smtp',
+      SMTP_HOST: 'smtp.example.test',
+      SMTP_USER: 'u',
+      SMTP_PASS: 'p',
+      BETTER_AUTH_SECRET: 'b'.repeat(32),
+      TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
     }),
     logger,
     data: {
