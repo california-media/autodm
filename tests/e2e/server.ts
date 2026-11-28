@@ -3,9 +3,11 @@ import { ensureIndexes, getMongoClient } from '@autodm/core/db'
 import { loadEnv } from '@autodm/core/env'
 import { createLogger } from '@autodm/core/log'
 import { InlineQueue } from '@autodm/core/queue'
+import type { JobHandlers } from '@autodm/core/queue'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { buildDeps } from '../../apps/api/src/deps.ts'
 import { createApp } from '../../apps/api/src/http/app.ts'
+import { buildJobHandlers } from '../../apps/api/src/jobs.ts'
 
 /** End-to-end API: fresh in-memory MongoDB, dev mailer, practice Instagram. Never touches real services. */
 const PORT = 8788
@@ -26,8 +28,11 @@ const env = loadEnv({
 await ensureIndexes((await getMongoClient(env.MONGODB_URI)).db(env.MONGODB_DB))
 
 const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'api-e2e' } })
-const queue = new InlineQueue(() => ({}), { logger })
-const app = createApp(await buildDeps(env, logger, queue))
+let handlers: JobHandlers = {}
+const queue = new InlineQueue(() => handlers, { logger })
+const deps = await buildDeps(env, logger, queue)
+handlers = buildJobHandlers({ data: deps.data, env })
+const app = createApp(deps)
 const server = serve({ fetch: app.fetch, port: PORT }, () => logger.warn(`e2e API on http://localhost:${PORT}`))
 
 const stop = async () => {

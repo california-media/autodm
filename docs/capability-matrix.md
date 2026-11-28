@@ -30,7 +30,7 @@ Fill in when each provider's phase starts: official doc links checked, the date,
 
 | Provider | Checked on | Official docs | Changes |
 |---|---|---|---|
-| Instagram | 2026-11-28 (design research) | [Private replies](https://developers.facebook.com/docs/instagram-platform/private-replies/), [User Profile API](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api/user-profile) | — |
+| Instagram | 2026-11-28 (design research + Phase 3 implementation) | [Private replies](https://developers.facebook.com/docs/instagram-platform/private-replies/), [User Profile API](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api/user-profile) | Implemented against the docs: OAuth (`instagram.com/oauth/authorize` → `api.instagram.com/oauth/access_token` → `ig_exchange_token` long-lived → `ig_refresh_token`), `/me`, `/me/media`, `/{comment}/replies`, `/me/messages` (`recipient.comment_id` / `recipient.id`, quick replies), `/{igsid}?fields=is_user_follow_business`, `/me/subscribed_apps`. Graph version `META_GRAPH_VERSION` (default `v24.0`). **Not yet verified live**: needs the Meta app (deploy spike). |
 | Facebook | — | — | — |
 | WhatsApp | — | — | — |
 | YouTube | — | — | — |

@@ -80,3 +80,23 @@ The `state` value is random, single-use, valid for 10 minutes, and bound to the 
 | Method and path | Condition | Response |
 |---|---|---|
 | `GET /v1/dev/mailbox?to=` | `MAIL_DRIVER=dev` (local only) | `{ messages: [{ to, subject, links, createdAt }] }` |
+
+### Account page and practice simulator
+
+| Method and path | Who | Response |
+|---|---|---|
+| `GET /v1/w/:workspace/accounts/:id` | member | `{ account, practice, posts[], comments[] (newest 30), outbox[] (practice only) }` |
+| `POST /v1/w/:workspace/accounts/:id/posts/sync` | manage | `{ synced }` |
+| `POST /v1/w/:workspace/practice/comments` | member, practice accounts only | body `{ accountId, postId, username, text }` → `202 { accepted }`. The comment is signed like an Instagram webhook and goes through the real ingestion pipeline. |
+
+## Platform webhooks and Meta callbacks (outside `/v1`)
+
+These routes carry no browser Origin or JSON rules. Trust comes from signatures.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /webhooks/:provider?hub.mode=subscribe&hub.verify_token&hub.challenge` | Meta subscription check. Returns the challenge only when the verify token matches. |
+| `POST /webhooks/:provider` | Receives events. `X-Hub-Signature-256` is checked on the raw body. Each event is stored once (dedupe key) and queued before `200 EVENT_RECEIVED`. Bad signature → `401`; unconfigured platform → `404`. |
+| `POST /meta/deauthorize` | Meta `signed_request` (form). Disconnects that Instagram user's accounts in every workspace. |
+| `POST /meta/data-deletion` | Same, plus `{ url, confirmation_code }` for Meta. |
+| `GET /meta/data-deletion/:code` | `{ code, status: 'completed' }` for the status page (`/data-deletion/status?code=`). |

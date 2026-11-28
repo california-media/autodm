@@ -40,10 +40,16 @@ MongoDB has no row-level security, so isolation is enforced in code. Every rule 
 | `social_accounts` | tenant | `provider`, `providerAccountId`, `username`, `displayName`, `avatarUrl`, `status`, `scopes`, `token` (AES-256-GCM `{ keyId, iv, tag, ciphertext }`), `tokenExpiresAt`, `connectedAt`, `connectedBy` | **unique `{ provider, providerAccountId }` (cross-tenant: one workspace per account)**; `{ orgId, provider }` | 2 |
 | `trial_claims` | system | `provider`, `providerAccountId`, `orgId`, `claimedAt` (one free trial per social account, kept after disconnect) | unique `{ provider, providerAccountId }` | 2 |
 | `oauth_states` | system | `_id` (random token), `orgId`, `userId`, `provider`, `expiresAt` | TTL on `expiresAt` | 2 |
+| `webhook_events` | system | `provider`, `dedupeKey` (`comment:<id>`, `message:<mid>`, `postback:<mid>`, `read:<mid>`), `accountProviderId`, `event` (normalized), `status` (`received\|processed\|ignored\|failed`), `reason?`, `orgId?`, `receivedAt`, `enqueuedAt?` | unique `{ provider, dedupeKey }`; TTL 30 d on `receivedAt` | 3 |
+| `comments` | tenant | `accountId`, `postId`, `providerCommentId`, `parentId`, `author { providerUserId, username }`, `text`, `isOwn`, `createdAt`, `receivedAt` | unique `{ orgId, accountId, providerCommentId }`; `{ orgId, accountId, createdAt: -1 }` | 3 |
+| `contacts` | tenant | `accountId`, `provider`, `providerUserId`, `username`, `stage`, `tags`, `source { postId, commentId }`, `firstSeenAt`, `lastSeenAt`, `lastInboundAt?` (opens the 24 h messaging window) | unique `{ orgId, accountId, providerUserId }` | 3 |
+| `social_posts` | tenant | `accountId`, `providerPostId`, `kind`, `caption`, `thumbnailUrl`, `permalink`, `postedAt`, `syncedAt` | unique `{ orgId, accountId, providerPostId }`; `{ orgId, accountId, postedAt: -1 }` | 3 |
+| `practice_outbox` | tenant | `accountId`, `kind` (`public_reply\|private_reply\|dm`), `to`, `text`, `quickReplies`, `createdAt` | `{ orgId, accountId, _id: -1 }` | 3 |
+| `meta_deletion_requests` | system | `_id` (confirmation code), `userId`, `status`, `createdAt` | — | 3 |
 | `dev_mailbox` | system (local only) | `to`, `subject`, `text`, `html`, `links`, `createdAt` | TTL 1 day; `{ to, createdAt }` | 2 |
 
 ### Planned (spec §8.2)
 
-- **Product and operations:** `social_posts`, `automations`, `automation_versions`, `automation_runs`, `run_steps`, `webhook_events`, `scheduled_jobs`, `comments`, `contacts`, `conversations`, `messages`, `conversation_notes`, `ai_settings`, `knowledge_docs`, `knowledge_chunks`, `usage_counters`, `ai_calls`, `stats_daily`, `subscriptions`, `invoices`, `rate_limits`, `locks`, `feature_flags`, `support_access_grants`.
+- **Product and operations:** `automations`, `automation_versions`, `automation_runs`, `run_steps`, `scheduled_jobs`, `conversations`, `messages`, `conversation_notes`, `ai_settings`, `knowledge_docs`, `knowledge_chunks`, `usage_counters`, `ai_calls`, `stats_daily`, `subscriptions`, `invoices`, `rate_limits`, `locks`, `feature_flags`, `support_access_grants`.
 
 Each row moves into the table above when its phase builds it.

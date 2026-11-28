@@ -54,6 +54,23 @@ Then:
 - **DNS.** Add a `CNAME` from `api` to the `ApiDistributionDomain` value.
 - **Indexes.** Run `MONGODB_URI=… MONGODB_DB=autodm_dev APP_ORIGIN=… API_ORIGIN=… npm run db:indexes -w @autodm/core`.
 
+## Meta developer dashboard settings
+
+Use these once the API has its domain (`api.<domain>`) and the app has `META_APP_ID`, `META_APP_SECRET` and `META_WEBHOOK_VERIFY_TOKEN` (the secret and verify token go in SSM):
+
+| Setting | Value |
+|---|---|
+| Instagram → API setup with Instagram login → OAuth redirect URI | `https://api.<domain>/v1/oauth/instagram/callback` |
+| Webhooks → Instagram → Callback URL | `https://api.<domain>/webhooks/instagram` |
+| Webhooks → Verify token | the value of `META_WEBHOOK_VERIFY_TOKEN` |
+| Webhooks → Fields to subscribe | `comments`, `messages`, `messaging_postbacks` |
+| Deauthorize callback URL | `https://api.<domain>/meta/deauthorize` |
+| Data deletion request URL | `https://api.<domain>/meta/data-deletion` |
+| Privacy policy URL | `https://app.<domain>/privacy` |
+| Terms of service URL | `https://app.<domain>/terms` |
+
+During the spike, also confirm that a real comment arrives (Connected accounts → open the account → Recent comments), and that the deauthorize `user_id` matches the stored account id.
+
 ## Deploy the website (Hostinger)
 
 1. hPanel → Domains → create the subdomain `app.<domain>` and note its document root (e.g. `public_html/app`).

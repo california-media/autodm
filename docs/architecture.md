@@ -81,3 +81,23 @@ All tenant data goes through `forOrg(db, orgId)`. Non-tenant collections must be
        one-workspace-per-account + one-trial-per-account → audit → 302 app /w/:ws/accounts?connect=…
   ```
 - **Secrets at rest.** Platform access keys are encrypted with AES-256-GCM using `TOKEN_ENCRYPTION_KEYS`. The first key encrypts; listed older keys can still decrypt, which allows rotation.
+
+## Events from social platforms (Phase 3)
+
+```
+Instagram ──POST /webhooks/instagram──► verify X-Hub-Signature-256 (raw body)
+                                         normalize → NormalizedEvent[]
+                                         insert webhook_events (unique dedupeKey) → enqueue event.process
+                                         200 EVENT_RECEIVED
+worker: event.process ─► find the workspace owning the account (ids only)
+                         echo / own message → ignored · own comment → stored with isOwn (no contact)
+                         comment → comments + contacts · DM / button tap → contact.lastInboundAt
+                         → Phase 4: automation matching
+daily cron ─► renew access keys expiring within 10 days (refusal → account "Needs reconnecting")
+connect ─► account.setup job: subscribe to events (best effort) + load recent posts
+```
+
+- **Providers** (`packages/core/src/providers`) implement `SocialProvider` (spec §9.1).
+  - **Instagram** (`instagram/instagram.ts`) is built against Meta's documented Instagram-Login endpoints and tested with recorded payloads. It is verified live during the deploy spike.
+  - **The practice account** (`mock.ts`) uses the same payload shapes. Its "sends" go to `practice_outbox`, and its posts are three fixed samples.
+- **Worker retries.** Retryable failures (rate limits, outages) are delayed with exponential backoff and jitter (`ChangeMessageVisibility`). Permanent failures (bad data, revoked access) are acknowledged and logged.

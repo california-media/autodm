@@ -50,6 +50,15 @@ test('a new customer signs up, connects Instagram and manages their workspace', 
   await expect(page.getByText('@demo.creator')).toBeVisible()
   const slug = new URL(page.url()).pathname.split('/')[2] ?? ''
 
+  // The practice account page: a test comment travels through the real pipeline and shows up.
+  await page.getByRole('link', { name: 'Open' }).click()
+  await expect(page.getByRole('heading', { name: '@demo.creator' })).toBeVisible()
+  await expect(page.getByText('New cupcake flavours 🧁').first()).toBeVisible()
+  await page.getByLabel('Comment', { exact: true }).fill('PRICE please')
+  await page.getByRole('button', { name: 'Send test comment' }).click()
+  await expect(page.locator('ol li', { hasText: 'PRICE please' })).toBeVisible()
+  await page.getByRole('link', { name: 'Connected accounts' }).first().click()
+
   // Overview reflects the connection and the trial.
   await page.getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByText('1 of 4 done')).toBeVisible()
