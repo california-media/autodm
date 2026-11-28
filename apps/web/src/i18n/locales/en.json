@@ -38,7 +38,11 @@
     "signIn": "Sign in",
     "createAccount": "Create account",
     "cta": "Start your free trial",
-    "ctaNote": "14 days free. No card needed."
+    "ctaNote": "14 days free. No card needed.",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "dataDeletion": "Delete your data"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -99,7 +103,7 @@
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "signInLink": "Sign in",
-      "terms": "By creating an account you agree to the terms and privacy policy."
+      "terms": "By creating an account you agree to the <terms>terms of service</terms> and <privacy>privacy policy</privacy>."
     },
     "signIn": {
       "title": "Welcome back",

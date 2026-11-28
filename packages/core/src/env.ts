@@ -37,6 +37,10 @@ export const envShape = {
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  META_APP_ID: z.string().min(1).optional(),
+  META_APP_SECRET: z.string().min(1).optional(),
+  META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
+  META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/, 'Must look like v24.0').default('v24.0'),
 }
 
 const KEY_ID = /^[A-Za-z0-9_-]{1,32}$/
@@ -76,6 +80,12 @@ export const envSchema = z.object(envShape).superRefine((env, ctx) => {
   if (env.MAIL_DRIVER === 'smtp') {
     for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const) {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required when MAIL_DRIVER=smtp' })
+    }
+  }
+  const meta = [env.META_APP_ID, env.META_APP_SECRET, env.META_WEBHOOK_VERIFY_TOKEN]
+  if (meta.some(Boolean) && !meta.every(Boolean)) {
+    for (const key of ['META_APP_ID', 'META_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN'] as const) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Set all three Meta values or none' })
     }
   }
   if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {

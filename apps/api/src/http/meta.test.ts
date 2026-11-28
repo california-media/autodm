@@ -1,0 +1,82 @@
+import { createHmac } from 'node:crypto'
+import { closeMongo, ObjectId } from '@autodm/core/db'
+import { encryptSecret, parseKeyring } from '@autodm/core/security'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createHarness } from '../testing/harness.ts'
+import type { Harness } from '../testing/harness.ts'
+
+const SECRET = 'meta-app-secret'
+const IG_USER = '17841400000000001'
+let h: Harness
+
+const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url')
+function signedRequest(payload: Record<string, unknown>, secret = SECRET): string {
+  const body = b64url(JSON.stringify(payload))
+  return `${b64url(createHmac('sha256', secret).update(body).digest())}.${body}`
+}
+const form = (signed: string) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams({ signed_request: signed }).toString(),
+})
+
+async function seedInstagramAccount(orgId: ObjectId) {
+  const db = await h.data.db()
+  const keyring = parseKeyring(h.env.TOKEN_ENCRYPTION_KEYS)
+  await db.collection('social_accounts').insertOne({
+    orgId,
+    provider: 'instagram',
+    providerAccountId: IG_USER,
+    username: 'maya.bakes',
+    displayName: 'Maya',
+    avatarUrl: null,
+    status: 'active',
+    scopes: [],
+    token: encryptSecret('IGQV', keyring),
+    tokenExpiresAt: null,
+    connectedAt: new Date(),
+    connectedBy: 'u',
+    updatedAt: new Date(),
+  })
+}
+
+beforeAll(async () => {
+  h = await createHarness({ META_APP_ID: '123', META_APP_SECRET: SECRET, META_WEBHOOK_VERIFY_TOKEN: 'verify-me' })
+})
+afterAll(closeMongo)
+
+describe('Meta callbacks', () => {
+  it('rejects a forged signed_request', async () => {
+    const res = await h.app.request('/meta/data-deletion', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER }, 'wrong')))
+    expect(res.status).toBe(400)
+  })
+
+  it('data deletion disconnects the Instagram user everywhere and returns a status link and code', async () => {
+    // Raw ids: the unique index allows one workspace per account, so seed one, delete, then check the audit trail.
+    const orgA = new ObjectId()
+    await seedInstagramAccount(orgA)
+    const res = await h.app.request('/meta/data-deletion', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER })))
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { url: string; confirmation_code: string }
+    expect(body.confirmation_code).toMatch(/^[A-Za-z0-9_-]{16,}$/)
+    expect(body.url).toBe(`${h.env.APP_ORIGIN}/data-deletion/status?code=${body.confirmation_code}`)
+    const db = await h.data.db()
+    expect(await db.collection('social_accounts').countDocuments({ providerAccountId: IG_USER })).toBe(0)
+    const audit = await db.collection('audit_logs').findOne({ orgId: orgA, action: 'account.disconnected' })
+    expect(audit?.meta).toMatchObject({ reason: 'data_deletion' })
+    const status = await h.app.request(`/meta/data-deletion/${body.confirmation_code}`)
+    expect(await status.json()).toEqual({ code: body.confirmation_code, status: 'completed' })
+  })
+
+  it('deauthorize disconnects the account', async () => {
+    await seedInstagramAccount(new ObjectId())
+    const res = await h.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER })))
+    expect(res.status).toBe(200)
+    expect(await (await h.data.db()).collection('social_accounts').countDocuments({ providerAccountId: IG_USER })).toBe(0)
+  })
+
+  it('does not exist without Meta settings', async () => {
+    const plain = await createHarness()
+    expect((await plain.app.request('/meta/deauthorize', form('x.y'))).status).toBe(404)
+  })
+})

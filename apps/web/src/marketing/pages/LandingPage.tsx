@@ -69,8 +69,13 @@ export function LandingPage() {
       </main>
 
       <footer className="border-t">
-        <div className="mx-auto w-full max-w-6xl px-6 py-8 text-sm text-muted-foreground">
-          {t('landing.footer', { year: new Date().getFullYear() })}
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-muted-foreground">
+          <span>{t('landing.footer', { year: new Date().getFullYear() })}</span>
+          <nav aria-label={t('landing.legal')} className="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="/privacy" className="hover:text-foreground">{t('landing.privacy')}</a>
+            <a href="/terms" className="hover:text-foreground">{t('landing.terms')}</a>
+            <a href="/data-deletion" className="hover:text-foreground">{t('landing.dataDeletion')}</a>
+          </nav>
         </div>
       </footer>
     </div>

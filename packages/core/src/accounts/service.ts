@@ -154,7 +154,8 @@ export async function disconnectAccount(
   deps: AccountsDeps & { provider: (id: ProviderId) => OAuthProvider | null },
   scope: TenantScope,
   id: string,
-  actorId: string,
+  actor: { id: string | null; type: 'user' | 'system' },
+  reason?: 'deauthorized' | 'data_deletion',
 ): Promise<void> {
   if (!OBJECT_ID_HEX.test(id)) throw new NotFoundError('Account not found')
   const accounts = accountsOf(scope)
@@ -173,10 +174,10 @@ export async function disconnectAccount(
 
   await accounts.deleteOne({ _id: doc._id })
   await recordAudit(scope, {
-    actorId,
-    actorType: 'user',
+    actorId: actor.id,
+    actorType: actor.type,
     action: 'account.disconnected',
     target: { type: 'social_account', id },
-    meta: { username: doc.username, provider: doc.provider },
+    meta: { username: doc.username, provider: doc.provider, ...(reason ? { reason } : {}) },
   })
 }

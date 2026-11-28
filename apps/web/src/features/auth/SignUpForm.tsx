@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Button } from '../../components/ui/button.tsx'
 import { FormField } from '../../components/ui/form-field.tsx'
@@ -50,6 +50,15 @@ export function SignUpForm({ onSignedUp }: { onSignedUp: (email: string) => void
       <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
         {t('auth.signUp.submit')}
       </Button>
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        <Trans
+          i18nKey="auth.signUp.terms"
+          components={{
+            terms: <a href="/terms" className="underline underline-offset-2 hover:text-foreground" />,
+            privacy: <a href="/privacy" className="underline underline-offset-2 hover:text-foreground" />,
+          }}
+        />
+      </p>
     </form>
   )
 }

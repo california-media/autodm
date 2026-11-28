@@ -8,6 +8,7 @@ import { originVerify } from './middleware/origin-verify.ts'
 import { requestId } from './middleware/request-id.ts'
 import { accountRoutes } from './routes/accounts.ts'
 import { auditRoutes } from './routes/audit.ts'
+import { metaRoutes } from './routes/meta.ts'
 import { authConfigRoutes } from './routes/auth-config.ts'
 import { authRoutes } from './routes/auth.ts'
 import { devMailboxRoutes } from './routes/dev-mailbox.ts'
@@ -34,6 +35,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', workspaceRoutes(deps))
   app.route('/v1', auditRoutes(deps))
   app.route('/v1', accountRoutes(deps))
+  if (deps.env.META_APP_SECRET) app.route('/meta', metaRoutes(deps, deps.env.META_APP_SECRET))
   if (deps.env.MAIL_DRIVER === 'dev') app.route('/v1/dev', devMailboxRoutes(deps))
   if (deps.env.ENABLE_SPIKE_ROUTES) app.route('/v1/spike', spikeRoutes(deps))
 

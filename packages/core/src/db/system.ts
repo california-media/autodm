@@ -12,6 +12,8 @@ export const SYSTEM_COLLECTIONS = [
   // Connect flow: one-time OAuth states and the one-trial-per-account ledger (cross-workspace by design).
   'oauth_states',
   'trial_claims',
+  // Meta data-deletion confirmations (status page lookups).
+  'meta_deletion_requests',
 ] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]

@@ -19,7 +19,8 @@
     "./workspaces": "./src/workspaces/index.ts",
     "./audit": "./src/audit/index.ts",
     "./providers": "./src/providers/index.ts",
-    "./accounts": "./src/accounts/index.ts"
+    "./accounts": "./src/accounts/index.ts",
+    "./meta": "./src/meta/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

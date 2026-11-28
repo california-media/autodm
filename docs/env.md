@@ -32,6 +32,10 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `GOOGLE_CLIENT_ID` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
 | `GOOGLE_CLIENT_SECRET` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
 | `ENABLE_MOCK_PROVIDER` | no | `false` | `true` | Shows the practice Instagram account for testing; refused when `STAGE=prod` |
+| `META_APP_ID` | no (all three Meta values or none) | — | from the Meta developer dashboard | Lambda env (CDK) |
+| `META_APP_SECRET` | with `META_APP_ID` | — | Meta app secret | **SSM** |
+| `META_WEBHOOK_VERIFY_TOKEN` | with `META_APP_ID` | — | any long random string; paste the same value in the Meta webhook settings | **SSM** |
+| `META_GRAPH_VERSION` | no | `v24.0` | `v24.0` | Lambda env |
 
 ### Lambda-only
 
@@ -51,6 +55,7 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | Variable | Required | Example | Purpose |
 |---|---|---|---|
 | `VITE_API_URL` | yes for `npm run build` | `https://api.example.com` | API base URL for the app, and the `connect-src` of the Content-Security-Policy in the generated `.htaccess`. |
+| `VITE_CONTACT_EMAIL` | no (default `privacy@autodm.app`) | `privacy@example.com` | Contact address on the privacy, terms and data-deletion pages. |
 | `VITE_ENABLE_SPIKE` | no | `true` | Makes the `/spike` deploy-check page reachable (the code is bundled either way; without the flag the route shows not-found). Leave unset in production. |
 
 ## Deploy time (`infra`, read by `cdk synth` / `cdk deploy`)

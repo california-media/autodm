@@ -112,6 +112,13 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...base, NODE_ENV: 'production', MAIL_DRIVER: 'smtp', ...smtp }).MAIL_DRIVER).toBe('smtp')
   })
 
+  it('takes the Meta app settings all together or not at all', () => {
+    expect(loadEnv(base).META_GRAPH_VERSION).toBe('v24.0')
+    expect(() => loadEnv({ ...base, META_APP_ID: '1' })).toThrow(/META_APP_SECRET/)
+    const meta = { META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v' }
+    expect(loadEnv({ ...base, ...meta }).META_APP_ID).toBe('1')
+  })
+
   it('requires SMTP settings for the smtp driver and Google credentials in pairs', () => {
     expect(() => loadEnv({ ...base, MAIL_DRIVER: 'smtp' })).toThrow(/SMTP_HOST/)
     expect(loadEnv({ ...base, MAIL_DRIVER: 'smtp', ...smtp }).SMTP_PORT).toBe(465)

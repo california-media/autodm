@@ -12,13 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SpikeRouteImport } from './routes/spike'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as DataDeletionIndexRouteImport } from './routes/data-deletion/index'
+import { Route as DataDeletionStatusRouteImport } from './routes/data-deletion/status'
 import { Route as DevDesignRouteImport } from './routes/dev/design'
 import { Route as DevMailboxRouteImport } from './routes/dev/mailbox'
 import { Route as OauthMockRouteImport } from './routes/oauth/mock'
@@ -42,6 +46,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -62,6 +71,11 @@ const SpikeRoute = SpikeRouteImport.update({
   path: '/spike',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TwoFactorRoute = TwoFactorRouteImport.update({
   id: '/two-factor',
   path: '/two-factor',
@@ -75,6 +89,16 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataDeletionIndexRoute = DataDeletionIndexRouteImport.update({
+  id: '/data-deletion/',
+  path: '/data-deletion/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataDeletionStatusRoute = DataDeletionStatusRouteImport.update({
+  id: '/data-deletion/status',
+  path: '/data-deletion/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevDesignRoute = DevDesignRouteImport.update({
@@ -117,17 +141,21 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spike': typeof SpikeRoute
+  '/terms': typeof TermsRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
   '/welcome': typeof WelcomeRoute
   '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
+  '/data-deletion/status': typeof DataDeletionStatusRoute
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
   '/oauth/mock': typeof OauthMockRoute
+  '/data-deletion/': typeof DataDeletionIndexRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
@@ -136,16 +164,20 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spike': typeof SpikeRoute
+  '/terms': typeof TermsRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
   '/welcome': typeof WelcomeRoute
+  '/data-deletion/status': typeof DataDeletionStatusRoute
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
   '/oauth/mock': typeof OauthMockRoute
+  '/data-deletion': typeof DataDeletionIndexRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace': typeof WWorkspaceIndexRoute
@@ -155,17 +187,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/spike': typeof SpikeRoute
+  '/terms': typeof TermsRoute
   '/two-factor': typeof TwoFactorRoute
   '/verify-email': typeof VerifyEmailRoute
   '/welcome': typeof WelcomeRoute
   '/w/$workspace': typeof WWorkspaceRouteRouteWithChildren
+  '/data-deletion/status': typeof DataDeletionStatusRoute
   '/dev/design': typeof DevDesignRoute
   '/dev/mailbox': typeof DevMailboxRoute
   '/oauth/mock': typeof OauthMockRoute
+  '/data-deletion/': typeof DataDeletionIndexRoute
   '/w/$workspace/accounts': typeof WWorkspaceAccountsRoute
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
@@ -176,17 +212,21 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
     | '/spike'
+    | '/terms'
     | '/two-factor'
     | '/verify-email'
     | '/welcome'
     | '/w/$workspace'
+    | '/data-deletion/status'
     | '/dev/design'
     | '/dev/mailbox'
     | '/oauth/mock'
+    | '/data-deletion/'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
@@ -195,16 +235,20 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
     | '/spike'
+    | '/terms'
     | '/two-factor'
     | '/verify-email'
     | '/welcome'
+    | '/data-deletion/status'
     | '/dev/design'
     | '/dev/mailbox'
     | '/oauth/mock'
+    | '/data-deletion'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace'
@@ -213,17 +257,21 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
     | '/spike'
+    | '/terms'
     | '/two-factor'
     | '/verify-email'
     | '/welcome'
     | '/w/$workspace'
+    | '/data-deletion/status'
     | '/dev/design'
     | '/dev/mailbox'
     | '/oauth/mock'
+    | '/data-deletion/'
     | '/w/$workspace/accounts'
     | '/w/$workspace/settings'
     | '/w/$workspace/'
@@ -233,17 +281,21 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   SpikeRoute: typeof SpikeRoute
+  TermsRoute: typeof TermsRoute
   TwoFactorRoute: typeof TwoFactorRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   WelcomeRoute: typeof WelcomeRoute
   WWorkspaceRouteRoute: typeof WWorkspaceRouteRouteWithChildren
+  DataDeletionStatusRoute: typeof DataDeletionStatusRoute
   DevDesignRoute: typeof DevDesignRoute
   DevMailboxRoute: typeof DevMailboxRoute
   OauthMockRoute: typeof OauthMockRoute
+  DataDeletionIndexRoute: typeof DataDeletionIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -267,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -297,6 +356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpikeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/two-factor': {
       id: '/two-factor'
       path: '/two-factor'
@@ -316,6 +382,20 @@ declare module '@tanstack/react-router' {
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data-deletion/': {
+      id: '/data-deletion/'
+      path: '/data-deletion'
+      fullPath: '/data-deletion/'
+      preLoaderRoute: typeof DataDeletionIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data-deletion/status': {
+      id: '/data-deletion/status'
+      path: '/data-deletion/status'
+      fullPath: '/data-deletion/status'
+      preLoaderRoute: typeof DataDeletionStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/design': {
@@ -390,17 +470,21 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SpikeRoute: SpikeRoute,
+  TermsRoute: TermsRoute,
   TwoFactorRoute: TwoFactorRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   WelcomeRoute: WelcomeRoute,
   WWorkspaceRouteRoute: WWorkspaceRouteRouteWithChildren,
+  DataDeletionStatusRoute: DataDeletionStatusRoute,
   DevDesignRoute: DevDesignRoute,
   DevMailboxRoute: DevMailboxRoute,
   OauthMockRoute: OauthMockRoute,
+  DataDeletionIndexRoute: DataDeletionIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,5 +1,5 @@
-/** Pages prerendered to static HTML for Hostinger. Phase 2 adds /pricing, /privacy, /terms, /data-deletion. */
-export const MARKETING_PATHS = ['/'] as const
+/** Pages prerendered to static HTML for Hostinger (no JavaScript). */
+export const MARKETING_PATHS = ['/', '/privacy', '/terms', '/data-deletion'] as const
 
 export type MarketingPath = (typeof MARKETING_PATHS)[number]
 

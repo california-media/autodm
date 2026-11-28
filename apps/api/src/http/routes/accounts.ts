@@ -46,7 +46,7 @@ export function accountRoutes(deps: AppDeps) {
         { data: deps.data, keyring, logger: c.get('logger'), provider: providerOrNull },
         c.get('tenant').scope,
         c.req.param('id'),
-        c.get('user').id,
+        { id: c.get('user').id, type: 'user' },
       )
       return c.body(null, 204)
     })
