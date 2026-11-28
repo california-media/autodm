@@ -39,5 +39,7 @@ export default defineConfig({
     noFlashScript(),
     spaFallback(),
   ],
+  // Fixed port so AutoDM never lands on whatever another local project left free (5173/5174 are often taken).
+  server: { port: 5180, strictPort: true },
   build: { manifest: true },
 })

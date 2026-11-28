@@ -28,13 +28,13 @@ npm install
 cp .env.example .env.local
 npm run dev:mongo   # terminal 1: local MongoDB on port 27018, data in .data/mongo
 npm run dev:api     # terminal 2: API on http://localhost:8787
-npm run dev:web     # terminal 3: website on http://localhost:5173
+npm run dev:web     # terminal 3: website on http://localhost:5180
 ```
 
 Useful pages in development:
 
-- `http://localhost:5173/dev/design`: design system style guide (dev builds only).
-- `http://localhost:5173/spike`: deploy checks. Run with `VITE_ENABLE_SPIKE=true VITE_API_URL=http://localhost:8787 npm run dev:web`.
+- `http://localhost:5180/dev/design`: design system style guide (dev builds only).
+- `http://localhost:5180/spike`: deploy checks. Run with `VITE_ENABLE_SPIKE=true VITE_API_URL=http://localhost:8787 npm run dev:web`.
 
 ## Checks
 
