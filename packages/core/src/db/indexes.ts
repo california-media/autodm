@@ -40,6 +40,18 @@ export const INDEXES: IndexSpec[] = [
     tenant: false,
   },
   { collection: 'oauth_states', key: { expiresAt: 1 }, options: { name: 'ttl_expiresAt', expireAfterSeconds: 0 }, tenant: false },
+  {
+    collection: 'webhook_events',
+    key: { provider: 1, dedupeKey: 1 },
+    options: { name: 'one_per_event', unique: true },
+    tenant: false,
+  },
+  {
+    collection: 'webhook_events',
+    key: { receivedAt: 1 },
+    options: { name: 'ttl_receivedAt', expireAfterSeconds: 30 * 86400 },
+    tenant: false,
+  },
   { collection: 'practice_outbox', key: { orgId: 1, accountId: 1, _id: -1 }, options: { name: 'org_account_newest' }, tenant: true },
 ]
 

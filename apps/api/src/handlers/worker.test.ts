@@ -1,4 +1,4 @@
-import { NonRetryableJobError } from '@autodm/core/errors'
+import { NonRetryableJobError, ProviderError } from '@autodm/core/errors'
 import { createLogger } from '@autodm/core/log'
 import type { SQSRecord } from 'aws-lambda'
 import { describe, expect, it, vi } from 'vitest'
@@ -54,5 +54,27 @@ describe('processSqsBatch', () => {
       expect.objectContaining({ type: 'ok' }),
       expect.objectContaining({ attempt: 3 }),
     )
+  })
+})
+
+describe('retry backoff', () => {
+  it('delays retryable failures with exponential backoff and acks permanent ones', async () => {
+    const setVisibility = vi.fn(async () => {})
+    const handlers = {
+      flaky: async () => Promise.reject(new ProviderError('slow down', 'graph_4', true)),
+      dead: async () => Promise.reject(new ProviderError('token expired', 'token_invalid', false)),
+    }
+    const result = await processSqsBatch(
+      [rec('1', { type: 'flaky', payload: 1 }, '2'), rec('2', { type: 'dead', payload: 1 }, '1')],
+      handlers,
+      logger,
+      { setVisibility },
+    )
+    expect(result.batchItemFailures).toEqual([{ itemIdentifier: '1' }])
+    expect(setVisibility).toHaveBeenCalledTimes(1)
+    const [handle, seconds] = setVisibility.mock.calls[0] as unknown as [string, number]
+    expect(handle).toBe('rh-1')
+    expect(seconds).toBeGreaterThanOrEqual(1)
+    expect(seconds).toBeLessThanOrEqual(20)
   })
 })

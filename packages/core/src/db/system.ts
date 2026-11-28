@@ -14,6 +14,8 @@ export const SYSTEM_COLLECTIONS = [
   'trial_claims',
   // Meta data-deletion confirmations (status page lookups).
   'meta_deletion_requests',
+  // Incoming platform events, before they are matched to a workspace.
+  'webhook_events',
 ] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]

@@ -1,10 +1,11 @@
+import { ChangeMessageVisibilityCommand, SQSClient } from '@aws-sdk/client-sqs'
 import { SSMClient } from '@aws-sdk/client-ssm'
 import { createDataAccess } from '@autodm/core/data'
 import { getDb } from '@autodm/core/db'
-import { NonRetryableJobError } from '@autodm/core/errors'
+import { AppError, NonRetryableJobError, ProviderError } from '@autodm/core/errors'
 import { createLogger } from '@autodm/core/log'
 import type { Logger } from '@autodm/core/log'
-import { dispatchJob, parseQueueJob } from '@autodm/core/queue'
+import { computeBackoffSec, dispatchJob, parseQueueJob } from '@autodm/core/queue'
 import type { JobHandlers } from '@autodm/core/queue'
 import type { SQSBatchItemFailure, SQSBatchResponse, SQSHandler, SQSRecord } from 'aws-lambda'
 import { loadLambdaEnv, memoizeAsync } from '../bootstrap.ts'
@@ -18,6 +19,19 @@ function parseBody(body: string): unknown {
   }
 }
 
+/** Permanent failures are acknowledged (and logged) instead of retried until the dead-letter queue. */
+export function isRetryable(err: unknown): boolean {
+  if (err instanceof NonRetryableJobError) return false
+  if (err instanceof ProviderError) return err.retryable
+  if (err instanceof AppError) return err.httpStatus >= 500
+  return true
+}
+
+export interface BatchOptions {
+  /** Pushes a failed message's next delivery back (exponential backoff with jitter, spec §6.2). */
+  setVisibility?: (receiptHandle: string, seconds: number) => Promise<void>
+}
+
 /**
  * Runs every record; returns only retryable failures so SQS redelivers just those
  * (and moves them to the DLQ after maxReceiveCount). Permanent failures are logged and acked.
@@ -26,6 +40,7 @@ export async function processSqsBatch(
   records: SQSRecord[],
   handlers: JobHandlers,
   logger: Logger,
+  opts: BatchOptions = {},
 ): Promise<SQSBatchResponse> {
   const failures: SQSBatchItemFailure[] = []
   await Promise.all(
@@ -36,12 +51,14 @@ export async function processSqsBatch(
         const job = parseQueueJob(parseBody(record.body))
         await dispatchJob(job, handlers, { logger: log.child({ jobType: job.type }), attempt })
       } catch (err) {
-        if (err instanceof NonRetryableJobError) {
+        if (!isRetryable(err)) {
           log.error({ err }, 'dropping job that cannot succeed')
-        } else {
-          log.warn({ err }, 'job failed; SQS will retry')
-          failures.push({ itemIdentifier: record.messageId })
+          return
         }
+        const delay = computeBackoffSec(attempt)
+        log.warn({ err, retryInSec: delay }, 'job failed; SQS will retry')
+        await opts.setVisibility?.(record.receiptHandle, delay).catch((e: unknown) => log.warn({ err: e }, 'could not delay retry'))
+        failures.push({ itemIdentifier: record.messageId })
       }
     }),
   )
@@ -49,11 +66,11 @@ export async function processSqsBatch(
 }
 
 export function createWorkerHandler(
-  getDeps: () => Promise<{ handlers: JobHandlers; logger: Logger }>,
+  getDeps: () => Promise<{ handlers: JobHandlers; logger: Logger; opts?: BatchOptions }>,
 ): SQSHandler {
   return async (event) => {
-    const { handlers, logger } = await getDeps()
-    return processSqsBatch(event.Records, handlers, logger)
+    const { handlers, logger, opts } = await getDeps()
+    return processSqsBatch(event.Records, handlers, logger, opts)
   }
 }
 
@@ -65,7 +82,16 @@ const getDeps = memoizeAsync(async () => {
   })
   const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'worker', stage: env.STAGE } })
   const data = await createDataAccess(() => getDb(env))
-  return { logger, handlers: buildJobHandlers({ data }) }
+  const sqs = new SQSClient({})
+  const queueUrl = env.SQS_QUEUE_URL
+  const opts: BatchOptions = queueUrl
+    ? {
+        setVisibility: async (receiptHandle, seconds) => {
+          await sqs.send(new ChangeMessageVisibilityCommand({ QueueUrl: queueUrl, ReceiptHandle: receiptHandle, VisibilityTimeout: seconds }))
+        },
+      }
+    : {}
+  return { logger, handlers: buildJobHandlers({ data }), opts }
 })
 
 export const handler = createWorkerHandler(getDeps)
