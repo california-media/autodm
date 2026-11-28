@@ -1,0 +1,161 @@
+import { fileURLToPath } from 'node:url'
+import { CfnOutput, Duration, Stack } from 'aws-cdk-lib'
+import type { StackProps } from 'aws-cdk-lib'
+import * as acm from 'aws-cdk-lib/aws-certificatemanager'
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront'
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins'
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch'
+import * as iam from 'aws-cdk-lib/aws-iam'
+import * as lambda from 'aws-cdk-lib/aws-lambda'
+import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources'
+import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs'
+import * as logs from 'aws-cdk-lib/aws-logs'
+import * as sqs from 'aws-cdk-lib/aws-sqs'
+import type { Construct } from 'constructs'
+
+export interface ApiStackProps extends StackProps {
+  stage: 'dev' | 'prod'
+  appOrigin: string
+  apiOrigin: string
+  cookieDomain?: string
+  /** Shared secret CloudFront adds as `x-origin-verify`; the API rejects requests without it. */
+  originVerifySecret: string
+  /** Custom domain (e.g. api.example.com); needs an ACM certificate in us-east-1. */
+  domainName?: string
+  certificateArn?: string
+  enableSpikeRoutes: boolean
+}
+
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
+const handlerEntry = (name: 'api' | 'worker') =>
+  fileURLToPath(new URL(`../../apps/api/src/handlers/${name}.ts`, import.meta.url))
+
+const WORKER_TIMEOUT = Duration.seconds(60)
+
+export class ApiStack extends Stack {
+  readonly queue: sqs.Queue
+  readonly dlq: sqs.Queue
+  readonly apiFunction: nodejs.NodejsFunction
+  readonly workerFunction: nodejs.NodejsFunction
+  readonly distribution: cloudfront.Distribution
+
+  constructor(scope: Construct, id: string, props: ApiStackProps) {
+    super(scope, id, props)
+    const { stage } = props
+
+    this.dlq = new sqs.Queue(this, 'JobsDlq', {
+      retentionPeriod: Duration.days(14),
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
+    })
+    this.queue = new sqs.Queue(this, 'Jobs', {
+      // AWS guidance: visibility timeout ≥ 6 × the consumer's timeout.
+      visibilityTimeout: Duration.seconds(WORKER_TIMEOUT.toSeconds() * 6),
+      deadLetterQueue: { queue: this.dlq, maxReceiveCount: 6 },
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
+    })
+
+    const environment: Record<string, string> = {
+      STAGE: stage,
+      NODE_ENV: 'production',
+      APP_ORIGIN: props.appOrigin,
+      API_ORIGIN: props.apiOrigin,
+      QUEUE_DRIVER: 'sqs',
+      SQS_QUEUE_URL: this.queue.queueUrl,
+      ORIGIN_VERIFY_SECRET: props.originVerifySecret,
+      ENABLE_SPIKE_ROUTES: String(props.enableSpikeRoutes),
+      SSM_PARAMETER_PREFIX: `/autodm/${stage}/`,
+      NODE_OPTIONS: '--enable-source-maps',
+    }
+    // An empty COOKIE_DOMAIN would fail env validation at cold start, so omit it entirely when unset.
+    if (props.cookieDomain) environment.COOKIE_DOMAIN = props.cookieDomain
+
+    const fn = (name: 'api' | 'worker', memorySize: number, timeout: Duration) =>
+      new nodejs.NodejsFunction(this, `${name === 'api' ? 'Api' : 'Worker'}Function`, {
+        entry: handlerEntry(name),
+        handler: 'handler',
+        runtime: lambda.Runtime.NODEJS_26_X,
+        architecture: lambda.Architecture.ARM_64,
+        memorySize,
+        timeout,
+        environment,
+        projectRoot: repoRoot,
+        depsLockFilePath: `${repoRoot}package-lock.json`,
+        logGroup: new logs.LogGroup(this, `${name === 'api' ? 'Api' : 'Worker'}Logs`, {
+          retention: logs.RetentionDays.ONE_MONTH,
+        }),
+        bundling: {
+          format: nodejs.OutputFormat.ESM,
+          target: 'node22',
+          minify: true,
+          sourceMap: true,
+          mainFields: ['module', 'main'],
+          externalModules: ['@aws-sdk/*'],
+          banner: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+        },
+      })
+
+    this.apiFunction = fn('api', 512, Duration.seconds(29))
+    this.workerFunction = fn('worker', 1024, WORKER_TIMEOUT)
+
+    const readOwnParameters = new iam.PolicyStatement({
+      actions: ['ssm:GetParametersByPath'],
+      resources: [
+        this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `autodm/${stage}` }),
+        this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `autodm/${stage}/*` }),
+      ],
+    })
+    this.apiFunction.addToRolePolicy(readOwnParameters)
+    this.workerFunction.addToRolePolicy(readOwnParameters)
+    this.queue.grantSendMessages(this.apiFunction)
+
+    this.workerFunction.addEventSource(
+      new SqsEventSource(this.queue, { batchSize: 10, maxConcurrency: 10, reportBatchItemFailures: true }),
+    )
+
+    const functionUrl = this.apiFunction.addFunctionUrl({
+      authType: lambda.FunctionUrlAuthType.NONE,
+      invokeMode: lambda.InvokeMode.BUFFERED,
+    })
+
+    const customDomain =
+      props.domainName && props.certificateArn
+        ? {
+            domainNames: [props.domainName],
+            certificate: acm.Certificate.fromCertificateArn(this, 'ApiCertificate', props.certificateArn),
+          }
+        : {}
+
+    this.distribution = new cloudfront.Distribution(this, 'ApiDistribution', {
+      comment: `AutoDM API (${stage})`,
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
+      httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
+      defaultBehavior: {
+        origin: new origins.FunctionUrlOrigin(functionUrl, {
+          customHeaders: { 'x-origin-verify': props.originVerifySecret },
+        }),
+        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+        cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+        originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+      },
+      ...customDomain,
+    })
+
+    new cloudwatch.Alarm(this, 'DlqNotEmpty', {
+      alarmDescription: 'Jobs failed permanently and landed in the dead-letter queue',
+      metric: this.dlq.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: 'Maximum' }),
+      threshold: 0,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    })
+
+    new CfnOutput(this, 'ApiDistributionDomain', { value: this.distribution.distributionDomainName })
+    new CfnOutput(this, 'ApiFunctionUrl', { value: functionUrl.url })
+    new CfnOutput(this, 'JobsQueueUrl', { value: this.queue.queueUrl })
+    new CfnOutput(this, 'JobsDlqUrl', { value: this.dlq.queueUrl })
+  }
+}
