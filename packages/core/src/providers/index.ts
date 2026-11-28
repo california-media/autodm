@@ -5,3 +5,4 @@ export { INSTAGRAM_CAPABILITIES, createMockProvider, mockWebhookKey, signMockPay
 export { capabilitiesFor, getProvider, providerCatalog } from './registry.ts'
 export { hubSignature, verifyHubSignature } from './signature.ts'
 export type { ConnectedIdentity, OAuthProvider, OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from './types.ts'
+export { INSTAGRAM_SCOPES, createInstagramProvider } from './instagram/instagram.ts'

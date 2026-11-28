@@ -1,6 +1,7 @@
 import type { Capability, ProviderCatalog, ProviderId } from '@autodm/shared'
 import type { Env } from '../env.ts'
 import { NotFoundError } from '../errors.ts'
+import { createInstagramProvider } from './instagram/instagram.ts'
 import { INSTAGRAM_CAPABILITIES, createMockProvider } from './mock.ts'
 import type { SocialProvider } from './types.ts'
 
@@ -8,7 +9,6 @@ type Catalog = ProviderCatalog['providers']
 
 /** Real platforms are listed honestly as not available until their integration ships. */
 const PLANNED: Catalog = [
-  { id: 'instagram', name: 'Instagram', available: false, reason: 'Available soon' },
   { id: 'facebook', name: 'Facebook Page', available: false, reason: 'Available soon' },
   { id: 'whatsapp', name: 'WhatsApp Business', available: false, reason: 'Coming later' },
   { id: 'youtube', name: 'YouTube', available: false, reason: 'Coming later' },
@@ -17,17 +17,28 @@ const PLANNED: Catalog = [
   { id: 'x', name: 'X', available: false, reason: 'Coming later' },
 ]
 
-type ProviderEnv = Pick<Env, 'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET'>
+type ProviderEnv = Pick<
+  Env,
+  'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET' | 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION'
+>
+
+const instagramReady = (env: ProviderEnv) => Boolean(env.META_APP_ID && env.META_APP_SECRET)
 
 export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   const mock: Catalog = env.ENABLE_MOCK_PROVIDER
     ? [{ id: 'mock', name: 'Test Instagram (practice account)', available: true, reason: null }]
     : []
-  return { providers: [...mock, ...PLANNED] }
+  const instagram: Catalog = [
+    instagramReady(env)
+      ? { id: 'instagram', name: 'Instagram', available: true, reason: null }
+      : { id: 'instagram', name: 'Instagram', available: false, reason: 'Available soon' },
+  ]
+  return { providers: [...mock, ...instagram, ...PLANNED] }
 }
 
 export function getProvider(env: ProviderEnv, id: ProviderId): SocialProvider {
   if (id === 'mock' && env.ENABLE_MOCK_PROVIDER) return createMockProvider(env)
+  if (id === 'instagram' && instagramReady(env)) return createInstagramProvider(env)
   throw new NotFoundError('That platform is not available yet')
 }
 
