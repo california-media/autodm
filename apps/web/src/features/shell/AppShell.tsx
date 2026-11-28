@@ -12,12 +12,12 @@ import { WorkspaceMark, WorkspaceSwitcher } from './WorkspaceSwitcher.tsx'
 
 function SidebarBody({ workspace, onNavigate }: { workspace: Workspace; onNavigate?: () => void }) {
   return (
-    <div className="flex h-full flex-col gap-5 px-3 py-4">
+    <div className="flex h-full min-w-0 flex-col gap-5 px-3 py-4">
       <WorkspaceSwitcher workspace={workspace} />
       <div className="flex-1 overflow-y-auto">
         <SidebarNav slug={workspace.slug} {...(onNavigate ? { onNavigate } : {})} />
       </div>
-      <div className="grid gap-2">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
         <TrialPill trial={workspace.trial} />
         <UserMenu />
       </div>
@@ -32,7 +32,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh border-e bg-muted/50 md:block">
+      <aside className="sticky top-0 hidden h-dvh min-w-0 overflow-hidden border-e bg-muted/50 md:block">
         <SidebarBody workspace={workspace} />
       </aside>
 

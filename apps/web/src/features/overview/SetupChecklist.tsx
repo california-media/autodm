@@ -38,7 +38,7 @@ export function SetupChecklist({ slug, checklist }: { slug: string; checklist: C
         {STEPS.map((step, i) => {
           const done = step.done(checklist)
           return (
-            <li key={step.key} className="flex items-start gap-4 px-6 py-5">
+            <li key={step.key} className="flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-5 sm:flex-nowrap sm:px-6">
               <span
                 aria-hidden
                 className={cn(
@@ -54,7 +54,7 @@ export function SetupChecklist({ slug, checklist }: { slug: string; checklist: C
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(`overview.setup.steps.${step.key}.body`)}</p>
               </div>
-              <div className="shrink-0 self-center">
+              <div className="shrink-0 basis-full ps-11 sm:basis-auto sm:self-center sm:ps-0">
                 {done ? (
                   <span className="text-sm font-medium text-success">{t('overview.setup.done')}</span>
                 ) : step.key === 'connect' ? (
