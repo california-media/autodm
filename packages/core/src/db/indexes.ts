@@ -40,6 +40,7 @@ export const INDEXES: IndexSpec[] = [
     tenant: false,
   },
   { collection: 'oauth_states', key: { expiresAt: 1 }, options: { name: 'ttl_expiresAt', expireAfterSeconds: 0 }, tenant: false },
+  { collection: 'practice_outbox', key: { orgId: 1, accountId: 1, _id: -1 }, options: { name: 'org_account_newest' }, tenant: true },
 ]
 
 export function assertTenantIndexes(specs: IndexSpec[]): void {

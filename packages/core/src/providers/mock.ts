@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto'
 import type { Capability } from '@autodm/shared'
 import type { Env } from '../env.ts'
 import { ValidationError } from '../errors.ts'
+import { recordPracticeSend } from '../practice/outbox.ts'
+import type { PracticeSendKind } from '../practice/outbox.ts'
 import { randomToken } from '../security/random.ts'
-import type { OAuthProvider } from './types.ts'
+import { normalizeInstagramPayload } from './instagram/normalize.ts'
+import { hubSignature, verifyHubSignature } from './signature.ts'
+import type { OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from './types.ts'
 
 /** What Instagram (Instagram Login) offers per spec §9.2; the practice account mirrors it. */
 export const INSTAGRAM_CAPABILITIES: Capability[] = [
@@ -17,13 +22,37 @@ export const INSTAGRAM_CAPABILITIES: Capability[] = [
 ]
 
 const CODE = /^mock_([a-z0-9._]{3,30})$/
-const SIXTY_DAYS_MS = 60 * 86_400_000
+const DAY_MS = 86_400_000
+
+type MockEnv = Pick<Env, 'APP_ORIGIN' | 'BETTER_AUTH_SECRET'>
+
+/** Practice webhooks are signed like Meta's, with a key derived from the auth secret (no extra setting). */
+export function mockWebhookKey(env: Pick<Env, 'BETTER_AUTH_SECRET'>): Buffer {
+  return createHash('sha256').update(`mock-webhook:${env.BETTER_AUTH_SECRET}`).digest()
+}
+
+export function signMockPayload(rawBody: string, env: Pick<Env, 'BETTER_AUTH_SECRET'>): string {
+  return hubSignature(mockWebhookKey(env), rawBody)
+}
+
+const SAMPLE_POSTS: { id: string; kind: ProviderPost['kind']; caption: string; daysAgo: number }[] = [
+  { id: 'mock_post_1', kind: 'reel', caption: 'New cupcake flavours 🧁', daysAgo: 1 },
+  { id: 'mock_post_2', kind: 'post', caption: 'Weekend opening hours', daysAgo: 3 },
+  { id: 'mock_post_3', kind: 'reel', caption: 'Behind the scenes at the bakery', daysAgo: 6 },
+]
 
 /**
- * Practice Instagram account for development and demos. Same OAuth shape as the real thing
- * (consent page → code → exchange), but nothing talks to Instagram. Never enabled in production.
+ * Practice Instagram account for development and demos. Same OAuth and webhook shapes as the real
+ * thing, but nothing talks to Instagram: "sent" replies land in the workspace's practice outbox.
+ * Never enabled in production.
  */
-export function createMockProvider(env: Pick<Env, 'APP_ORIGIN'>): OAuthProvider {
+export function createMockProvider(env: MockEnv): SocialProvider {
+  const record = async (ctx: ProviderContext, kind: PracticeSendKind, to: string, message: OutboundMessage) => {
+    if (!ctx.scope || !ctx.accountId) throw new Error('Practice sends need the workspace scope and account id')
+    const id = await recordPracticeSend(ctx.scope, ctx.accountId, { kind, to, message })
+    return { id: `mock_out_${id.toHexString()}` }
+  }
+
   return {
     id: 'mock',
     name: 'Test Instagram (practice account)',
@@ -43,10 +72,30 @@ export function createMockProvider(env: Pick<Env, 'APP_ORIGIN'>): OAuthProvider 
         displayName: username,
         avatarUrl: null,
         accessToken: randomToken(),
-        tokenExpiresAt: new Date(Date.now() + SIXTY_DAYS_MS),
+        tokenExpiresAt: new Date(Date.now() + 60 * DAY_MS),
         scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
       }
     },
     revoke: async () => {},
+    refreshAccessToken: async () => ({ accessToken: randomToken(), tokenExpiresAt: new Date(Date.now() + 60 * DAY_MS) }),
+    subscribeToWebhooks: async () => {},
+    getPosts: async (_ctx, opts = {}) => {
+      const now = Date.now()
+      return SAMPLE_POSTS.slice(0, opts.limit ?? SAMPLE_POSTS.length).map((p) => ({
+        providerPostId: p.id,
+        kind: p.kind,
+        caption: p.caption,
+        thumbnailUrl: null,
+        permalink: null,
+        postedAt: new Date(now - p.daysAgo * DAY_MS),
+      }))
+    },
+    sendPublicCommentReply: (ctx, commentId, text) => record(ctx, 'public_reply', commentId, { text }),
+    sendPrivateReply: (ctx, commentId, message) => record(ctx, 'private_reply', commentId, message),
+    sendDirectMessage: (ctx, recipientId, message) => record(ctx, 'dm', recipientId, message),
+    checkFollowStatus: async (_ctx, userId) =>
+      userId.endsWith('_nonfollower') ? 'not_following' : userId.endsWith('_follower') ? 'following' : 'unknown',
+    verifyWebhook: ({ rawBody, headers }) => verifyHubSignature(mockWebhookKey(env), rawBody, headers.get('x-hub-signature-256')),
+    normalizeWebhookEvent: (payload) => normalizeInstagramPayload('mock', payload),
   }
 }

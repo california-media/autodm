@@ -1,4 +1,6 @@
 import type { Capability, ProviderId } from '@autodm/shared'
+import type { ObjectId, TenantScope } from '../db/index.ts'
+import type { NormalizedEvent } from './events.ts'
 
 /** What a provider returns after a successful OAuth code exchange. */
 export interface ConnectedIdentity {
@@ -11,10 +13,6 @@ export interface ConnectedIdentity {
   scopes: string[]
 }
 
-/**
- * Phase 2 subset of the spec §9.1 SocialProvider: connect/disconnect only.
- * Messaging, comments and webhooks join in Phase 3.
- */
 export interface OAuthProvider {
   id: ProviderId
   name: string
@@ -22,4 +20,42 @@ export interface OAuthProvider {
   authorizationUrl(opts: { state: string; redirectUri: string }): string
   exchangeCode(opts: { code: string; redirectUri: string }): Promise<ConnectedIdentity>
   revoke(accessToken: string): Promise<void>
+}
+
+/** A connected account, decrypted, for one call. The practice account also needs where to record sends. */
+export interface ProviderContext {
+  providerAccountId: string
+  accessToken: string
+  scope?: TenantScope
+  accountId?: ObjectId
+}
+
+export interface OutboundMessage {
+  text: string
+  quickReplies?: { title: string; payload: string }[]
+}
+
+export interface ProviderPost {
+  providerPostId: string
+  kind: 'reel' | 'post' | 'video' | 'story'
+  caption: string | null
+  thumbnailUrl: string | null
+  permalink: string | null
+  postedAt: Date
+}
+
+/**
+ * Spec §9.1. Operations a platform can't do throw CapabilityError; nothing is faked.
+ * `checkFollowStatus` answers `unknown` whenever the platform can't confirm (never a guess).
+ */
+export interface SocialProvider extends OAuthProvider {
+  refreshAccessToken(accessToken: string): Promise<{ accessToken: string; tokenExpiresAt: Date | null }>
+  subscribeToWebhooks(ctx: ProviderContext): Promise<void>
+  getPosts(ctx: ProviderContext, opts?: { limit?: number }): Promise<ProviderPost[]>
+  sendPublicCommentReply(ctx: ProviderContext, commentId: string, text: string): Promise<{ id: string }>
+  sendPrivateReply(ctx: ProviderContext, commentId: string, message: OutboundMessage): Promise<{ id: string }>
+  sendDirectMessage(ctx: ProviderContext, recipientId: string, message: OutboundMessage): Promise<{ id: string }>
+  checkFollowStatus(ctx: ProviderContext, userId: string): Promise<'following' | 'not_following' | 'unknown'>
+  verifyWebhook(req: { rawBody: string; headers: Headers }): boolean
+  normalizeWebhookEvent(payload: unknown): NormalizedEvent[]
 }

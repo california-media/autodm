@@ -62,6 +62,28 @@ export class NonRetryableJobError extends AppError {
   }
 }
 
+/** The connected platform's official API can't do this (spec §9.1: explicit capability errors). */
+export class CapabilityError extends AppError {
+  constructor(
+    readonly provider: string,
+    readonly capability: string,
+  ) {
+    super(`${provider} does not support ${capability}`, { code: 'capability_unavailable', httpStatus: 422 })
+  }
+}
+
+/** A platform API call failed. `retryable` errors go back to the queue with backoff. */
+export class ProviderError extends AppError {
+  constructor(
+    message: string,
+    readonly providerCode: string,
+    readonly retryable: boolean,
+    options: { httpStatus?: number; cause?: unknown } = {},
+  ) {
+    super(message, { code: 'provider_error', httpStatus: options.httpStatus ?? 502, expose: false, cause: options.cause })
+  }
+}
+
 export function isAppError(e: unknown): e is AppError {
   return e instanceof AppError
 }

@@ -2,7 +2,7 @@ import type { Capability, ProviderCatalog, ProviderId } from '@autodm/shared'
 import type { Env } from '../env.ts'
 import { NotFoundError } from '../errors.ts'
 import { INSTAGRAM_CAPABILITIES, createMockProvider } from './mock.ts'
-import type { OAuthProvider } from './types.ts'
+import type { SocialProvider } from './types.ts'
 
 type Catalog = ProviderCatalog['providers']
 
@@ -17,7 +17,7 @@ const PLANNED: Catalog = [
   { id: 'x', name: 'X', available: false, reason: 'Coming later' },
 ]
 
-type ProviderEnv = Pick<Env, 'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER'>
+type ProviderEnv = Pick<Env, 'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET'>
 
 export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   const mock: Catalog = env.ENABLE_MOCK_PROVIDER
@@ -26,7 +26,7 @@ export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   return { providers: [...mock, ...PLANNED] }
 }
 
-export function getProvider(env: ProviderEnv, id: ProviderId): OAuthProvider {
+export function getProvider(env: ProviderEnv, id: ProviderId): SocialProvider {
   if (id === 'mock' && env.ENABLE_MOCK_PROVIDER) return createMockProvider(env)
   throw new NotFoundError('That platform is not available yet')
 }
