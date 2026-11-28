@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button.tsx'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.tsx'
 import { API_BASE_URL, ApiError, apiFetch } from '../lib/api.ts'
 
-/** Phase 1 deploy spike. Only built when VITE_ENABLE_SPIKE=true. */
+/** Phase 1 deploy spike. Bundled in every build but only reachable when VITE_ENABLE_SPIKE=true. */
 export const Route = createFileRoute('/spike')({
   beforeLoad: () => {
     if (import.meta.env.VITE_ENABLE_SPIKE !== 'true') throw notFound()

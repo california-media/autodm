@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
 import { requireAppOrigin } from './middleware/app-origin.ts'
 import { appCors } from './middleware/cors.ts'
+import { requireJsonBody } from './middleware/json-body.ts'
 import { onError, onNotFound } from './middleware/errors.ts'
 import { originVerify } from './middleware/origin-verify.ts'
 import { requestId } from './middleware/request-id.ts'
@@ -19,6 +20,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.use(secureHeaders())
   app.use(appCors(deps.env.APP_ORIGIN))
   app.use('/v1/*', requireAppOrigin(deps.env.APP_ORIGIN))
+  app.use('/v1/*', requireJsonBody())
 
   app.route('/v1', healthRoutes(deps))
   if (deps.env.ENABLE_SPIKE_ROUTES) app.route('/v1/spike', spikeRoutes(deps))

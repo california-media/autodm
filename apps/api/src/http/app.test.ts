@@ -1,3 +1,5 @@
+import { createDataAccess } from '@autodm/core/data'
+import type { DataAccess } from '@autodm/core/data'
 import { closeMongo } from '@autodm/core/db'
 import type { Db } from '@autodm/core/db'
 import { loadEnv } from '@autodm/core/env'
@@ -13,6 +15,7 @@ import { createApp } from './app.ts'
 const APP_ORIGIN = 'https://app.example.test'
 const logger = createLogger({ level: 'fatal' })
 let db: Db
+let data: DataAccess
 
 function makeEnv(overrides: Record<string, string> = {}): Env {
   return loadEnv({
@@ -27,15 +30,15 @@ function makeEnv(overrides: Record<string, string> = {}): Env {
 }
 
 function makeApp(overrides: Record<string, string> = {}) {
-  const getDb = async () => db
-  const queue = new InlineQueue(() => buildJobHandlers({ getDb }), { logger })
-  return { app: createApp({ env: makeEnv(overrides), logger, getDb, queue }), queue }
+  const queue = new InlineQueue(() => buildJobHandlers({ data }), { logger })
+  return { app: createApp({ env: makeEnv(overrides), logger, data, queue }), queue }
 }
 
 const fromApp = { Origin: APP_ORIGIN }
 
 beforeAll(async () => {
   db = await getTestDb()
+  data = await createDataAccess(async () => db)
 })
 afterAll(closeMongo)
 
@@ -112,9 +115,8 @@ describe('spike routes', () => {
   })
 
   it('omits Domain when COOKIE_DOMAIN is unset', async () => {
-    const getDb = async () => db
     const env = loadEnv({ APP_ORIGIN, API_ORIGIN: 'http://localhost:8787', MONGODB_URI: 'mongodb://x', ENABLE_SPIKE_ROUTES: 'true' })
-    const app = createApp({ env, logger, getDb, queue: new InlineQueue(() => ({}), { logger }) })
+    const app = createApp({ env, logger, data, queue: new InlineQueue(() => ({}), { logger }) })
     const set = await app.request('/v1/spike/cookie', { method: 'POST', headers: fromApp })
     expect(set.headers.get('set-cookie')).not.toMatch(/Domain=/i)
   })
@@ -136,6 +138,30 @@ describe('spike routes', () => {
     const res = await app.request('/v1/spike/cookie')
     expect(res.status).toBe(404)
     expect(apiErrorSchema.parse(await res.json()).error.code).toBe('not_found')
+  })
+})
+
+describe('request bodies', () => {
+  it('reject non-JSON bodies on mutating requests', async () => {
+    const { app } = makeApp()
+    const res = await app.request('/v1/spike/pings', {
+      method: 'POST',
+      headers: { ...fromApp, 'content-type': 'text/plain', 'content-length': '2' },
+      body: 'hi',
+    })
+    expect(res.status).toBe(415)
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('unsupported_media_type')
+  })
+
+  it('accept bodiless mutating requests and JSON bodies', async () => {
+    const { app } = makeApp()
+    expect((await app.request('/v1/spike/pings', { method: 'POST', headers: fromApp })).status).toBe(201)
+    const json = await app.request('/v1/spike/pings', {
+      method: 'POST',
+      headers: { ...fromApp, 'content-type': 'application/json; charset=utf-8' },
+      body: '{}',
+    })
+    expect(json.status).toBe(201)
   })
 })
 

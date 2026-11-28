@@ -28,7 +28,7 @@ Source of truth for decisions: [the design spec](superpowers/specs/2026-11-28-au
 - **Worker.** `apps/api/src/handlers/worker.ts` handles each SQS batch.
   - Malformed or unknown jobs are logged and acknowledged, never retried.
   - Other failures go back to SQS for retry; after 6 receives a message moves to the DLQ, which raises a CloudWatch alarm.
-- **Config.** Plain settings are Lambda environment variables. Secrets are SSM Parameter Store SecureStrings under `/autodm/<stage>/`, loaded once per cold start (`apps/api/src/bootstrap.ts`).
+- **Config.** Plain settings are Lambda environment variables. Secrets are SSM Parameter Store SecureStrings under `/autodm/<stage>/`, loaded once per cold start (`apps/api/src/bootstrap.ts`). Exception: `ORIGIN_VERIFY_SECRET` is a Lambda env var (and in the CloudFormation template), because CloudFront's custom origin header must be set in the template.
 
 ## Request path (API)
 

@@ -45,8 +45,16 @@ const handler = createHttpHandler(async () =>
       ORIGIN_VERIFY_SECRET: SECRET,
     }),
     logger,
-    getDb: async () => {
-      throw new Error('health must not touch the database')
+    data: {
+      forOrg: () => {
+        throw new Error('health must not touch the database')
+      },
+      system: () => {
+        throw new Error('health must not touch the database')
+      },
+      db: async () => {
+        throw new Error('health must not touch the database')
+      },
     },
     queue: new InlineQueue(() => ({}), { logger }),
   }),

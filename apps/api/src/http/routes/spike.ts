@@ -26,11 +26,11 @@ export function spikeRoutes(deps: AppDeps) {
       return c.json(body)
     })
     .post('/pings', async (c) => {
-      const body: SpikePingCreated = await createSpikePing(await deps.getDb(), deps.queue)
+      const body: SpikePingCreated = await createSpikePing(await deps.data.db(), deps.queue)
       return c.json(body, 201)
     })
     .get('/pings/:id', async (c) => {
-      const ping = await getSpikePing(await deps.getDb(), c.req.param('id'))
+      const ping = await getSpikePing(await deps.data.db(), c.req.param('id'))
       if (!ping) throw new NotFoundError('Ping not found')
       return c.json(ping)
     })

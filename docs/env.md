@@ -40,7 +40,7 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | Variable | Required | Example | Purpose |
 |---|---|---|---|
 | `VITE_API_URL` | yes for `npm run build` | `https://api.example.com` | API base URL for the app, and the `connect-src` of the Content-Security-Policy in the generated `.htaccess`. |
-| `VITE_ENABLE_SPIKE` | no | `true` | Includes the `/spike` deploy-check page. Leave unset in production. |
+| `VITE_ENABLE_SPIKE` | no | `true` | Makes the `/spike` deploy-check page reachable (the code is bundled either way; without the flag the route shows not-found). Leave unset in production. |
 
 ## Deploy time (`infra`, read by `cdk synth` / `cdk deploy`)
 

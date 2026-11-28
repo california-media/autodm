@@ -20,7 +20,7 @@
       },
       "followers": {
         "title": "Share the good stuff with followers",
-        "body": "Ask people to follow you first, then send the link as soon as Instagram confirms they did."
+        "body": "Ask people to follow you first. When they tap to get the link, AutoDM checks with Instagram before sending it."
       }
     },
     "scene": {

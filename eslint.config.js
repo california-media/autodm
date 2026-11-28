@@ -72,4 +72,17 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Apps get data through DataAccess (forOrg/system); raw collection access is core-only.
+    files: ['apps/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='collection']",
+          message: 'Use DataAccess (forOrg/system) from @autodm/core/data instead of raw collections.',
+        },
+      ],
+    },
+  },
 )

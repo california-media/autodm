@@ -1,4 +1,5 @@
 import { SSMClient } from '@aws-sdk/client-ssm'
+import { createDataAccess } from '@autodm/core/data'
 import { getDb } from '@autodm/core/db'
 import { NonRetryableJobError } from '@autodm/core/errors'
 import { createLogger } from '@autodm/core/log'
@@ -63,7 +64,8 @@ const getDeps = memoizeAsync(async () => {
     ssm: new SSMClient({}),
   })
   const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'worker', stage: env.STAGE } })
-  return { logger, handlers: buildJobHandlers({ getDb: () => getDb(env) }) }
+  const data = await createDataAccess(() => getDb(env))
+  return { logger, handlers: buildJobHandlers({ data }) }
 })
 
 export const handler = createWorkerHandler(getDeps)

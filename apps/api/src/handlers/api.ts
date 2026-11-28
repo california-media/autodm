@@ -1,12 +1,12 @@
 import { SQSClient } from '@aws-sdk/client-sqs'
 import { SSMClient } from '@aws-sdk/client-ssm'
-import { getDb } from '@autodm/core/db'
 import { createLogger } from '@autodm/core/log'
 import { SqsQueue } from '@autodm/core/queue/sqs'
 import type { Hono } from 'hono'
 import { handle } from 'hono/aws-lambda'
 import type { LambdaContext, LambdaEvent } from 'hono/aws-lambda'
 import { loadLambdaEnv, memoizeAsync } from '../bootstrap.ts'
+import { buildDeps } from '../deps.ts'
 import { createApp } from '../http/app.ts'
 import type { AppEnv } from '../http/app.ts'
 
@@ -26,7 +26,7 @@ const getApp = memoizeAsync(async () => {
   if (!env.SQS_QUEUE_URL) throw new Error('SQS_QUEUE_URL must be set for the Lambda API')
   const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'api', stage: env.STAGE } })
   const queue = new SqsQueue({ client: new SQSClient({}), queueUrl: env.SQS_QUEUE_URL })
-  return createApp({ env, logger, queue, getDb: () => getDb(env) })
+  return createApp(await buildDeps(env, logger, queue))
 })
 
 export const handler = createHttpHandler(getApp)

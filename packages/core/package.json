@@ -11,7 +11,8 @@
     "./queue": "./src/queue/index.ts",
     "./queue/sqs": "./src/queue/sqs.ts",
     "./spike": "./src/spike/ping.ts",
-    "./testing": "./src/testing/mongo.ts"
+    "./testing": "./src/testing/mongo.ts",
+    "./data": "./src/data/access.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
