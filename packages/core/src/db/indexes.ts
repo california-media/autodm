@@ -15,6 +15,13 @@ export const INDEXES: IndexSpec[] = [
     options: { name: 'ttl_createdAt', expireAfterSeconds: 86400 },
     tenant: false,
   },
+  {
+    collection: 'dev_mailbox',
+    key: { createdAt: 1 },
+    options: { name: 'ttl_createdAt', expireAfterSeconds: 86400 },
+    tenant: false,
+  },
+  { collection: 'dev_mailbox', key: { to: 1, createdAt: -1 }, options: { name: 'to_createdAt' }, tenant: false },
 ]
 
 export function assertTenantIndexes(specs: IndexSpec[]): void {

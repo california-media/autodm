@@ -2,7 +2,7 @@ import type { Collection, Db, Document } from 'mongodb'
 import { TenantViolationError } from '../errors.ts'
 
 /** Collections that are not owned by a tenant. Everything else must go through forOrg(). */
-export const SYSTEM_COLLECTIONS = ['spike_pings'] as const
+export const SYSTEM_COLLECTIONS = ['spike_pings', 'dev_mailbox'] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]
 

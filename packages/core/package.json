@@ -12,20 +12,24 @@
     "./queue/sqs": "./src/queue/sqs.ts",
     "./spike": "./src/spike/ping.ts",
     "./testing": "./src/testing/mongo.ts",
-    "./data": "./src/data/access.ts"
+    "./data": "./src/data/access.ts",
+    "./mail": "./src/mail/index.ts",
+    "./security": "./src/security/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "db:indexes": "node --env-file-if-exists=../../.env.local --import tsx src/db/ensure-indexes.cli.ts"
   },
   "dependencies": {
+    "@autodm/shared": "*",
     "@aws-sdk/client-sqs": "^3.1179.0",
     "mongodb": "^7.9.1",
+    "nodemailer": "^10.6.1",
     "pino": "^10.4.0",
-    "zod": "^4.6.7",
-    "@autodm/shared": "*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "mongodb-memory-server": "^11.4.0"
   }
 }
