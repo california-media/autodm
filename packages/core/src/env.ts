@@ -4,8 +4,8 @@ export const envShape = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   STAGE: z.enum(['local', 'dev', 'prod']).default('local'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
-  APP_ORIGIN: z.url(),
-  API_ORIGIN: z.url(),
+  APP_ORIGIN: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
+  API_ORIGIN: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
   COOKIE_DOMAIN: z.string().startsWith('.', 'Must start with "."').optional(),
   MONGODB_URI: z
     .string()
@@ -47,7 +47,10 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
   if (result.success) return result.data
   const problems = result.error.issues.map((issue) => {
     const key = issue.path.map(String).join('.') || '(root)'
-    const reason = issue.input === undefined ? 'Required' : issue.message
+    // Zod omits `input` from issues, so look at the source: absent → "Required"; otherwise Zod's message,
+    // which never contains the value. Cross-field rules (custom issues) carry their own message.
+    const absent = source[String(issue.path[0] ?? '')] === undefined
+    const reason = absent && issue.code !== 'custom' ? 'Required' : issue.message
     return `${key} (${reason})`
   })
   throw new EnvError(problems)

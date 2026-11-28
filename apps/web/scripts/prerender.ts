@@ -17,6 +17,11 @@ interface ManifestChunk {
 
 const TEMPLATE = fileURLToPath(new URL('../htaccess.template', import.meta.url))
 
+const ASSETS_HTACCESS = `<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>
+`
+
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -69,6 +74,10 @@ export async function prerender(opts: { distDir: string; ssrEntry: string; apiOr
     .replaceAll('__API_ORIGIN__', new URL(opts.apiOrigin).origin)
     .replaceAll('__NO_FLASH_SHA256__', hash)
   writeFileSync(join(opts.distDir, '.htaccess'), htaccess)
+  // Hashed build assets never change: cache them for a year. A nested .htaccess is the portable way
+  // to scope this (LiteSpeed's support for <If> expressions is unreliable).
+  mkdirSync(join(opts.distDir, 'assets'), { recursive: true })
+  writeFileSync(join(opts.distDir, 'assets', '.htaccess'), ASSETS_HTACCESS)
 
   // The build manifest was only needed here; don't publish it.
   rmSync(join(opts.distDir, '.vite'), { recursive: true, force: true })

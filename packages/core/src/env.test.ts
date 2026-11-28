@@ -48,6 +48,37 @@ describe('loadEnv', () => {
     }
   })
 
+  it('gives the real reason for a set-but-invalid value (final review #2)', () => {
+    const reasonFor = (overrides: Record<string, string>) => {
+      try {
+        loadEnv({ ...base, ...overrides })
+      } catch (e) {
+        return String(e)
+      }
+      return ''
+    }
+    expect(reasonFor({ MONGODB_URI: 'postgres://u:hunter2@x' })).toContain(
+      'MONGODB_URI (Must start with mongodb:// or mongodb+srv://)',
+    )
+    expect(reasonFor({ STAGE: 'dev', ORIGIN_VERIFY_SECRET: 'sixteen-chars-xx' })).toContain(
+      'ORIGIN_VERIFY_SECRET (Must be at least 32 characters)',
+    )
+    expect(reasonFor({ COOKIE_DOMAIN: 'example.com' })).toContain('COOKIE_DOMAIN (Must start with ".")')
+    expect(reasonFor({ QUEUE_DRIVER: 'sqs' })).toContain('SQS_QUEUE_URL (Required when QUEUE_DRIVER=sqs)')
+    expect(reasonFor({ ENABLE_SPIKE_ROUTES: 'TRUE' })).not.toContain('ENABLE_SPIKE_ROUTES (Required)')
+    expect(reasonFor({ APP_ORIGIN: '' })).not.toContain('APP_ORIGIN (Required)')
+    const { APP_ORIGIN: _omit, ...withoutApp } = base
+    expect(() => loadEnv(withoutApp)).toThrow('APP_ORIGIN (Required)')
+    expect(reasonFor({ MONGODB_URI: 'postgres://u:hunter2@x' })).not.toContain('hunter2')
+  })
+
+  it('normalizes origins so a trailing slash still matches the browser Origin header (final review #4)', () => {
+    const env = loadEnv({ ...base, APP_ORIGIN: 'https://app.example.com/', API_ORIGIN: 'https://api.example.com/v1' })
+    expect(env.APP_ORIGIN).toBe('https://app.example.com')
+    expect(env.API_ORIGIN).toBe('https://api.example.com')
+    expect(() => loadEnv({ ...base, APP_ORIGIN: 'ftp://app.example.com' })).toThrow(/APP_ORIGIN/)
+  })
+
   it('reports every invalid key at once', () => {
     expect(() => loadEnv({})).toThrow(/APP_ORIGIN.*API_ORIGIN.*MONGODB_URI|MONGODB_URI.*APP_ORIGIN/s)
   })

@@ -101,3 +101,53 @@ describe('forOrg guards', () => {
     expect(() => a().aggregate([{ $graphLookup: {} }])).toThrow(TenantViolationError)
   })
 })
+
+describe('forOrg cannot be escaped through cursors or exotic values (final review #1)', () => {
+  const a = () => forOrg(db, orgA).collection<Note>('escape')
+  const b = () => forOrg(db, orgB).collection<Note>('escape')
+
+  it('returns cursors without filter or pipeline builders', async () => {
+    await b().insertOne({ text: 'org B secret' })
+    const find = a().find({}) as unknown as Record<string, unknown>
+    for (const method of ['filter', 'clone', 'map', 'addCursorFlag']) expect(find[method]).toBeUndefined()
+    const agg = a().aggregate([]) as unknown as Record<string, unknown>
+    for (const method of ['addStage', 'lookup', 'unionWith', 'out', 'match', 'clone', 'map']) {
+      expect(agg[method]).toBeUndefined()
+    }
+    expect((await a().find({}).sort({ text: 1 }).limit(5).toArray()).map((d) => d.text)).not.toContain('org B secret')
+  })
+
+  it('rejects class instances, Maps and toBSON objects anywhere in filters and updates', async () => {
+    class Patch {
+      constructor(
+        readonly orgId: ObjectId,
+        readonly text: string,
+      ) {}
+    }
+    const id = await a().insertOne({ text: 'mine' })
+    await expect(a().updateOne({ _id: id }, { $set: new Patch(orgB, 'moved') } as never)).rejects.toThrow(
+      TenantViolationError,
+    )
+    await expect(a().updateOne({ _id: id }, { $set: new Map([['orgId', orgB]]) } as never)).rejects.toThrow(
+      TenantViolationError,
+    )
+    await expect(
+      a().updateOne({ _id: id }, { $set: { toBSON: () => ({ orgId: orgB }) } } as never),
+    ).rejects.toThrow(TenantViolationError)
+    expect(() => a().find(new Map([['text', 'x']]) as never)).toThrow(TenantViolationError)
+    expect((await a().findOne({ _id: id }))?.orgId.equals(orgA)).toBe(true)
+  })
+
+  it('rejects inserts and pipelines that smuggle values through toBSON', async () => {
+    await expect(a().insertOne({ text: 'x', toBSON: () => ({ text: 'x', orgId: orgB }) } as never)).rejects.toThrow(
+      TenantViolationError,
+    )
+    expect(() => a().aggregate([{ $match: { toBSON: () => ({}) } }])).toThrow(TenantViolationError)
+  })
+
+  it('still accepts ordinary BSON values', async () => {
+    const when = new Date()
+    const id = await a().insertOne({ text: 'dated', at: when, tag: /x/i, raw: new Uint8Array([1]) } as never)
+    expect(await a().findOne({ _id: id, at: when } as never)).not.toBeNull()
+  })
+})

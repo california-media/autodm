@@ -57,4 +57,14 @@ describe('prerender', () => {
     expect(ht).toContain(`'sha256-${sha256b64(NO_FLASH_SCRIPT)}'`)
     expect(ht).not.toContain('__')
   })
+
+  it('avoids <If> (unreliable on LiteSpeed) and lets missing assets 404 (final review #5)', () => {
+    const ht = read('.htaccess')
+    expect(ht).not.toMatch(/<If\b/)
+    const fallback = ht.indexOf('RewriteRule ^ /app.html [L]')
+    const assetGuard = ht.indexOf('RewriteCond %{REQUEST_URI} !^/assets/')
+    expect(assetGuard).toBeGreaterThan(-1)
+    expect(assetGuard).toBeLessThan(fallback)
+    expect(read('assets/.htaccess')).toContain('Cache-Control "public, max-age=31536000, immutable"')
+  })
 })
