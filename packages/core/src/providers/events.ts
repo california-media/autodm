@@ -12,7 +12,7 @@ export interface NormalizedEvent {
   postId?: string
   parentId?: string
   text?: string
-  /** Postback payload (button taps). */
+  /** Button payload: postbacks and quick-reply taps. */
   payload?: string
   occurredAt: Date
   /** The platform echoing a message the account itself sent. */

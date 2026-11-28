@@ -6,6 +6,7 @@ import { AppError, NonRetryableJobError, ProviderError } from '@autodm/core/erro
 import { createLogger } from '@autodm/core/log'
 import type { Logger } from '@autodm/core/log'
 import { computeBackoffSec, dispatchJob, parseQueueJob } from '@autodm/core/queue'
+import { SqsQueue } from '@autodm/core/queue/sqs'
 import type { JobHandlers } from '@autodm/core/queue'
 import type { SQSBatchItemFailure, SQSBatchResponse, SQSHandler, SQSRecord } from 'aws-lambda'
 import { loadLambdaEnv, memoizeAsync } from '../bootstrap.ts'
@@ -91,7 +92,10 @@ const getDeps = memoizeAsync(async () => {
         },
       }
     : {}
-  return { logger, handlers: buildJobHandlers({ data, env }), opts }
+  if (!queueUrl) throw new Error('SQS_QUEUE_URL is required for the worker')
+  // Jobs queue follow-up jobs (an automation run's next step) on the same queue.
+  const queue = new SqsQueue({ client: sqs, queueUrl })
+  return { logger, handlers: buildJobHandlers({ data, env, queue }), opts }
 })
 
 export const handler = createWorkerHandler(getDeps)

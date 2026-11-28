@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Capability } from '@autodm/shared'
+import type { TenantDoc } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { ValidationError } from '../errors.ts'
 import { recordPracticeSend } from '../practice/outbox.ts'
@@ -93,8 +94,17 @@ export function createMockProvider(env: MockEnv): SocialProvider {
     sendPublicCommentReply: (ctx, commentId, text) => record(ctx, 'public_reply', commentId, { text }),
     sendPrivateReply: (ctx, commentId, message) => record(ctx, 'private_reply', commentId, message),
     sendDirectMessage: (ctx, recipientId, message) => record(ctx, 'dm', recipientId, message),
-    checkFollowStatus: async (_ctx, userId) =>
-      userId.endsWith('_nonfollower') ? 'not_following' : userId.endsWith('_follower') ? 'following' : 'unknown',
+    // Practice rule: "Follow, then tap" marks the contact as following; otherwise the username decides
+    // (…_follower / …_nonfollower), and any other name is "can't tell", like Instagram without consent.
+    checkFollowStatus: async (ctx, userId) => {
+      if (ctx.scope && ctx.accountId) {
+        const contact = await ctx.scope
+          .collection<TenantDoc & { practiceFollowing?: boolean }>('contacts')
+          .findOne({ accountId: ctx.accountId, providerUserId: userId }, { projection: { practiceFollowing: 1 } })
+        if (typeof contact?.practiceFollowing === 'boolean') return contact.practiceFollowing ? 'following' : 'not_following'
+      }
+      return userId.endsWith('_nonfollower') ? 'not_following' : userId.endsWith('_follower') ? 'following' : 'unknown'
+    },
     verifyWebhook: ({ rawBody, headers }) => verifyHubSignature(mockWebhookKey(env), rawBody, headers.get('x-hub-signature-256')),
     normalizeWebhookEvent: (payload) => normalizeInstagramPayload('mock', payload),
   }

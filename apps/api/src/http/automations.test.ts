@@ -1,5 +1,5 @@
 import { closeMongo, ObjectId } from '@autodm/core/db'
-import { automationCreatedSchema, automationDetailSchema, automationListSchema, connectStartResponseSchema, overviewSchema } from '@autodm/shared'
+import { accountDetailSchema, automationCreatedSchema, automationDetailSchema, automationListSchema, connectStartResponseSchema, overviewSchema } from '@autodm/shared'
 import { sampleForm } from '@autodm/shared/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createHarness } from '../testing/harness.ts'
@@ -82,6 +82,15 @@ describe('automations API', () => {
     expect((await h.request(base(), { cookie: cy, body: sampleForm({ accountId }) })).status).toBe(403)
     expect((await h.request(`${base()}/${id}/activate`, { cookie: cy, method: 'POST' })).status).toBe(403)
     expect((await h.request(`${base()}/${id}`, { cookie: cy, method: 'DELETE' })).status).toBe(403)
+  })
+
+  it('answers a practice comment through the background jobs', async () => {
+    const id = await create('Live prices')
+    await h.request(`${base()}/${id}/activate`, { cookie: ana, method: 'POST' })
+    await h.request(`/v1/w/${slugA}/practice/comments`, { cookie: ana, body: { accountId, postId: 'mock_post_3', username: 'fan.one', text: 'PRICE?' } })
+    await h.drain()
+    const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    expect(detail.outbox.map((o) => o.kind).sort()).toEqual(['private_reply', 'public_reply'])
   })
 
   it('is invisible to other workspaces', async () => {

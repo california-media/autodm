@@ -76,7 +76,7 @@ export async function createHarness(overrides: Record<string, string> = {}): Pro
   let handlers: JobHandlers = {}
   const queue = new InlineQueue(() => handlers, { logger })
   const app = createApp({ env, logger, data, queue, auth })
-  handlers = buildJobHandlers({ data, env })
+  handlers = buildJobHandlers({ data, env, queue })
 
   const request = async (path: string, opts: RequestOptions = {}): Promise<Response> => {
     const headers: Record<string, string> = { Origin: APP_ORIGIN, ...opts.headers }

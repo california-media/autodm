@@ -36,3 +36,37 @@ export function buildPracticeCommentWebhook(
   })
   return { rawBody, headers: new Headers({ 'x-hub-signature-256': signMockPayload(rawBody, env) }) }
 }
+
+/**
+ * A practice direct message or button tap from `username`, shaped and signed like Instagram's
+ * messaging webhook. A tap is a message carrying the quick reply's payload, as Instagram sends it.
+ */
+export function buildPracticeMessageWebhook(
+  env: Pick<Env, 'BETTER_AUTH_SECRET'>,
+  account: Pick<SocialAccountDoc, 'providerAccountId'>,
+  input: { username: string; text: string; payload?: string },
+  now = new Date(),
+): { rawBody: string; headers: Headers } {
+  const rawBody = JSON.stringify({
+    object: 'instagram',
+    entry: [
+      {
+        id: account.providerAccountId,
+        time: Math.floor(now.getTime() / 1000),
+        messaging: [
+          {
+            sender: { id: `practice_${input.username}` },
+            recipient: { id: account.providerAccountId },
+            timestamp: now.getTime(),
+            message: {
+              mid: `practice_m_${randomToken(9)}`,
+              text: input.text,
+              ...(input.payload ? { quick_reply: { payload: input.payload } } : {}),
+            },
+          },
+        ],
+      },
+    ],
+  })
+  return { rawBody, headers: new Headers({ 'x-hub-signature-256': signMockPayload(rawBody, env) }) }
+}

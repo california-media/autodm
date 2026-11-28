@@ -31,7 +31,7 @@ const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'api-e2
 let handlers: JobHandlers = {}
 const queue = new InlineQueue(() => handlers, { logger })
 const deps = await buildDeps(env, logger, queue)
-handlers = buildJobHandlers({ data: deps.data, env })
+handlers = buildJobHandlers({ data: deps.data, env, queue })
 const app = createApp(deps)
 const server = serve({ fetch: app.fetch, port: PORT }, () => logger.warn(`e2e API on http://localhost:${PORT}`))
 

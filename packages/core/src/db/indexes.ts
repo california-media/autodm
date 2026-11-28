@@ -65,6 +65,27 @@ export const INDEXES: IndexSpec[] = [
     tenant: true,
   },
   { collection: 'automations', key: { orgId: 1, status: 1, createdAt: 1 }, options: { name: 'org_status' }, tenant: true },
+  { collection: 'rate_limits', key: { expiresAt: 1 }, options: { name: 'ttl_expiresAt', expireAfterSeconds: 0 }, tenant: false },
+  {
+    collection: 'automation_runs',
+    key: { orgId: 1, automationId: 1, commentId: 1 },
+    options: { name: 'one_run_per_comment', unique: true },
+    tenant: true,
+  },
+  {
+    collection: 'automation_runs',
+    key: { orgId: 1, automationId: 1, contactId: 1, postId: 1 },
+    options: { name: 'once_per_person_per_post', unique: true },
+    tenant: true,
+  },
+  { collection: 'automation_runs', key: { orgId: 1, contactId: 1, status: 1, updatedAt: -1 }, options: { name: 'waiting_by_contact' }, tenant: true },
+  { collection: 'automation_runs', key: { orgId: 1, automationId: 1, _id: -1 }, options: { name: 'newest_by_automation' }, tenant: true },
+  {
+    collection: 'run_steps',
+    key: { orgId: 1, runId: 1, nodeId: 1, attempt: 1 },
+    options: { name: 'one_send_per_visit', unique: true },
+    tenant: true,
+  },
   {
     collection: 'automation_versions',
     key: { orgId: 1, automationId: 1, n: 1 },

@@ -134,6 +134,8 @@ export class ApiStack extends Stack {
     this.workerFunction.addToRolePolicy(readOwnParameters)
     this.cronFunction.addToRolePolicy(readOwnParameters)
     this.queue.grantSendMessages(this.apiFunction)
+    // Automation runs chain their next step (and rate-limit waits) through the queue.
+    this.queue.grantSendMessages(this.workerFunction)
 
     this.workerFunction.addEventSource(
       new SqsEventSource(this.queue, { batchSize: 10, maxConcurrency: 10, reportBatchItemFailures: true }),

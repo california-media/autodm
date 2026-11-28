@@ -2,16 +2,19 @@ import { setupConnectedAccount } from '@autodm/core/accounts'
 import type { DataAccess } from '@autodm/core/data'
 import { ObjectId } from '@autodm/core/db'
 import type { Env } from '@autodm/core/env'
+import { executeRun, handleProcessedEvent, RUN_STEP_JOB } from '@autodm/core/engine'
 import { NonRetryableJobError } from '@autodm/core/errors'
 import { processEvent } from '@autodm/core/events'
+import type { Logger } from '@autodm/core/log'
 import { syncPosts } from '@autodm/core/posts'
-import type { JobHandlers } from '@autodm/core/queue'
+import type { JobHandlers, JobQueue } from '@autodm/core/queue'
 import { parseKeyring } from '@autodm/core/security'
 import { handleSpikePing } from '@autodm/core/spike'
 import { z } from 'zod'
 
 const accountJob = z.object({ orgId: z.string().regex(/^[0-9a-f]{24}$/i), accountId: z.string().regex(/^[0-9a-f]{24}$/i) })
 const eventJob = z.object({ eventId: z.string() })
+const runJob = z.object({ orgId: z.string().regex(/^[0-9a-f]{24}$/i), runId: z.string().regex(/^[0-9a-f]{24}$/i) })
 
 function parse<S extends z.ZodType>(schema: S, payload: unknown): z.infer<S> {
   const result = schema.safeParse(payload)
@@ -20,15 +23,22 @@ function parse<S extends z.ZodType>(schema: S, payload: unknown): z.infer<S> {
 }
 
 /** Job type → handler. Shared by the local InlineQueue and the SQS worker Lambda. */
-export function buildJobHandlers(deps: { data: DataAccess; env: Env }): JobHandlers {
+export function buildJobHandlers(deps: { data: DataAccess; env: Env; queue: JobQueue }): JobHandlers {
   const keyring = parseKeyring(deps.env.TOKEN_ENCRYPTION_KEYS)
+  const engine = (logger: Logger) => ({ data: deps.data, env: deps.env, keyring, logger, queue: deps.queue })
 
   return {
     'spike.ping': async (job) => handleSpikePing(await deps.data.db(), job.payload),
 
     'event.process': async (job, ctx) => {
       const { eventId } = parse(eventJob, job.payload)
-      await processEvent({ data: deps.data, logger: ctx.logger }, eventId)
+      const result = await processEvent({ data: deps.data, logger: ctx.logger }, eventId)
+      await handleProcessedEvent(engine(ctx.logger), result)
+    },
+
+    [RUN_STEP_JOB]: async (job, ctx) => {
+      const { orgId, runId } = parse(runJob, job.payload)
+      await executeRun(engine(ctx.logger), new ObjectId(orgId), new ObjectId(runId))
     },
 
     'posts.sync': async (job) => {

@@ -16,6 +16,8 @@ export const SYSTEM_COLLECTIONS = [
   'meta_deletion_requests',
   // Incoming platform events, before they are matched to a workspace.
   'webhook_events',
+  // Fixed-window send counters, keyed by account (spec §6.5); expire by TTL.
+  'rate_limits',
 ] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]

@@ -38,6 +38,8 @@ export interface ProcessResult {
   accountId?: ObjectId
   commentId?: ObjectId
   contactId?: ObjectId
+  /** The account's own comment (never starts automations). */
+  isOwn?: boolean
 }
 
 const OBJECT_ID_HEX = /^[0-9a-f]{24}$/i
@@ -142,7 +144,7 @@ export async function processEvent(deps: { data: DataAccess; logger: Logger }, e
     // The account's own replies are kept for context but never become contacts or trigger anything.
     const contactId = fromAccount ? undefined : await upsertContact(scope, account._id, event, { inbound: false })
     await finish('processed', { orgId: account.orgId })
-    return { status: 'processed', ...base, ...(commentId ? { commentId } : {}), ...(contactId ? { contactId } : {}) }
+    return { status: 'processed', ...base, isOwn: fromAccount, ...(commentId ? { commentId } : {}), ...(contactId ? { contactId } : {}) }
   }
 
   if (event.kind === 'dm' || event.kind === 'postback') {

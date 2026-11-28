@@ -1,0 +1,279 @@
+import { createHash } from 'node:crypto'
+import { MAX_RUN_STEPS, messageWithLink, nextNodeId, tapPayload } from '@autodm/shared'
+import type { Graph, GraphNode } from '@autodm/shared'
+import type { SocialAccountDoc } from '../accounts/service.ts'
+import type { AutomationDoc } from '../automations/service.ts'
+import type { ObjectId, TenantScope } from '../db/index.ts'
+import { ProviderError } from '../errors.ts'
+import type { CommentDoc, ContactDoc } from '../events/process.ts'
+import { getProvider } from '../providers/registry.ts'
+import type { OutboundMessage, ProviderContext, SocialProvider } from '../providers/types.ts'
+import { decryptSecret } from '../security/crypto.ts'
+import { randomToken } from '../security/random.ts'
+import { checkPolicy, workspaceCanSend } from './policy.ts'
+import type { SendKind } from './policy.ts'
+import { hourlyLimitsFor, RATE_WINDOW_SEC, takeSlot } from './ratelimit.ts'
+import { enqueueStep, loadVersion, runsOf } from './runs.ts'
+import type { EngineDeps, RunDoc, RunLogEntry, RunStatus, RunStepDoc } from './types.ts'
+import { MAX_DELAY_SEC } from '../queue/types.ts'
+
+const LEASE_MS = 60_000
+
+type Contact = ContactDoc & { optedOut?: boolean }
+type Comment = CommentDoc & { privateReplySentAt?: Date; privateReplyRunId?: ObjectId }
+
+/** What running one node decided. */
+type Outcome =
+  | { kind: 'next'; next: string | null; log?: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
+  | { kind: 'wait'; log: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
+  | { kind: 'end' }
+  | { kind: 'fail'; reason: string; log?: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
+  | { kind: 'retry_later'; delaySec: number }
+
+interface RunContext {
+  deps: EngineDeps
+  scope: TenantScope
+  run: RunDoc
+  graph: Graph
+  account: SocialAccountDoc
+  contact: Contact
+  comment: Comment | null
+  provider: SocialProvider
+  providerCtx: ProviderContext
+  workspaceActive: boolean
+  now: Date
+}
+
+/** Public reply variants rotate by comment, so repeat comments don't get identical replies. */
+export function pickVariant(variants: string[], commentId: string): string {
+  const n = createHash('sha256').update(commentId).digest().readUInt32BE(0)
+  return variants[n % variants.length] ?? variants[0] ?? ''
+}
+
+/**
+ * Walks a run's graph from its cursor until it ends, waits for a tap, fails, or must wait for the
+ * rate limit (spec §10.3). Safe to call repeatedly: a lease keeps one worker per run, every node's
+ * position is saved as it completes, and each send is recorded in run_steps before and after the call.
+ */
+export async function executeRun(deps: EngineDeps, orgId: ObjectId, runId: ObjectId): Promise<void> {
+  const scope = deps.data.forOrg(orgId)
+  const runs = runsOf(scope)
+  const now = deps.now?.() ?? new Date()
+  const lockToken = randomToken(9)
+  const claimed = await runs.updateOne(
+    { _id: runId, status: 'running', $or: [{ lockedUntil: null }, { lockedUntil: { $exists: false } }, { lockedUntil: { $lt: now } }] },
+    { $set: { lockedUntil: new Date(now.getTime() + LEASE_MS), lockToken } },
+  )
+  if (claimed.modifiedCount === 0) {
+    // Finished or waiting: nothing to do. Still running under someone else's lease: that worker may
+    // have died, so fail this delivery and let the queue retry after the lease runs out.
+    const current = await runs.findOne({ _id: runId }, { projection: { status: 1, lockedUntil: 1 } })
+    if (current?.status === 'running') throw new Error(`Run ${runId.toHexString()} is busy; retrying later`)
+    return
+  }
+  const release = { lockedUntil: null, lockToken: null }
+
+  try {
+    const run = await runs.findOne({ _id: runId, lockToken })
+    if (!run) return
+    const ctx = await loadContext(deps, scope, run, now)
+    if (typeof ctx === 'string') {
+      await finish(scope, run, 'failed', ctx)
+      return
+    }
+    let { cursor, steps } = run
+    let sentSomething = run.log.some((l) => l.status === 'sent')
+    let skippedSomething = run.log.some((l) => l.status === 'skipped_policy')
+
+    for (;;) {
+      const node = ctx.graph.nodes.find((n) => n.id === cursor)
+      if (!node) return await finish(scope, run, 'failed', 'missing_step')
+      if (steps >= MAX_RUN_STEPS) return await finish(scope, run, 'failed', 'too_many_steps')
+      const attempt = run.visits[node.id] ?? 0
+      const outcome = await runNode(ctx, node, attempt)
+
+      if (outcome.kind === 'retry_later') {
+        await runs.updateOne({ _id: run._id, lockToken }, { $set: { ...release, updatedAt: now } })
+        await enqueueStep(deps, orgId, run._id, Math.min(outcome.delaySec, MAX_DELAY_SEC))
+        return
+      }
+      const entry = 'log' in outcome && outcome.log ? { nodeId: node.id, kind: node.type, ...outcome.log, at: now } : null
+      if (entry?.status === 'sent') sentSomething = true
+      if (entry?.status === 'skipped_policy') skippedSomething = true
+      const advance = {
+        $inc: { steps: 1, [`visits.${node.id}`]: 1 },
+        ...(entry ? { $push: { log: entry } } : {}),
+      }
+      steps++
+      run.visits[node.id] = attempt + 1
+
+      if (outcome.kind === 'next' && outcome.next) {
+        cursor = outcome.next
+        await runs.updateOne({ _id: run._id, lockToken }, { ...advance, $set: { cursor, updatedAt: now } })
+        continue
+      }
+      if (outcome.kind === 'wait') {
+        await runs.updateOne({ _id: run._id, lockToken }, { ...advance, $set: { status: 'waiting', ...release, updatedAt: now } })
+        return
+      }
+      if (outcome.kind === 'fail') {
+        await runs.updateOne({ _id: run._id, lockToken }, advance)
+        return await finish(scope, run, 'failed', outcome.reason)
+      }
+      // `end`, or a node with nowhere to go: the run is over.
+      const endEntry = outcome.kind === 'end' ? { $push: { log: { nodeId: node.id, kind: node.type, status: 'done' as const, at: now } } } : {}
+      await runs.updateOne({ _id: run._id, lockToken }, { ...advance, ...endEntry })
+      return await finish(scope, run, !sentSomething && skippedSomething ? 'skipped' : 'completed')
+    }
+  } finally {
+    await runs.updateOne({ _id: runId, lockToken }, { $set: release })
+  }
+}
+
+async function loadContext(deps: EngineDeps, scope: TenantScope, run: RunDoc, now: Date): Promise<RunContext | string> {
+  const [version, account, contact, comment, workspaceActive] = await Promise.all([
+    loadVersion(scope, run.automationId, run.version),
+    scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: run.accountId }),
+    scope.collection<Contact>('contacts').findOne({ _id: run.contactId }),
+    scope.collection<Comment>('comments').findOne({ _id: run.commentDocId }),
+    workspaceCanSend(deps.data, scope.orgId, now),
+  ])
+  if (!version) return 'missing_version'
+  if (!account) return 'account_disconnected'
+  if (!contact) return 'missing_contact'
+  const provider = deps.providerFor?.(account.provider) ?? getProvider(deps.env, account.provider)
+  const providerCtx: ProviderContext = {
+    providerAccountId: account.providerAccountId,
+    accessToken: decryptSecret(account.token, deps.keyring),
+    scope,
+    accountId: account._id,
+  }
+  return { deps, scope, run, graph: version.graph, account, contact, comment, provider, providerCtx, workspaceActive, now }
+}
+
+async function finish(scope: TenantScope, run: RunDoc, status: Extract<RunStatus, 'completed' | 'failed' | 'skipped'>, error?: string) {
+  const now = new Date()
+  const done = await runsOf(scope).updateOne(
+    { _id: run._id, status: 'running' },
+    { $set: { status, ...(error ? { error } : {}), lockedUntil: null, lockToken: null, updatedAt: now } },
+  )
+  if (done.modifiedCount === 1) {
+    await scope.collection<AutomationDoc>('automations').updateOne({ _id: run.automationId }, { $inc: { [`stats.${status}`]: 1 } })
+  }
+}
+
+async function runNode(ctx: RunContext, node: GraphNode, attempt: number): Promise<Outcome> {
+  const next = nextNodeId(ctx.graph, node.id)
+  const buttonFor = (title: string | undefined): OutboundMessage['quickReplies'] =>
+    title && next ? [{ title, payload: tapPayload(ctx.run._id.toHexString(), next) }] : undefined
+
+  switch (node.type) {
+    case 'trigger':
+      return { kind: 'next', next }
+    case 'public_reply': {
+      const text = pickVariant(node.config.variants, ctx.run.commentId)
+      return sendStep(ctx, node, attempt, 'public_reply', { text }, next)
+    }
+    case 'private_reply': {
+      const quickReplies = buttonFor(node.config.button?.title)
+      const message = { text: messageWithLink(node.config.text, node.config.link), ...(quickReplies ? { quickReplies } : {}) }
+      return sendStep(ctx, node, attempt, 'private_reply', message, next)
+    }
+    case 'send_message': {
+      const quickReplies = buttonFor(node.config.button?.title)
+      const message = { text: messageWithLink(node.config.text, node.config.link), ...(quickReplies ? { quickReplies } : {}) }
+      return sendStep(ctx, node, attempt, 'dm', message, next)
+    }
+    case 'wait_for_tap':
+      return { kind: 'wait', log: { status: 'waiting' } }
+    case 'follow_check': {
+      const result = await checkFollow(ctx)
+      await ctx.scope
+        .collection<Contact>('contacts')
+        .updateOne({ _id: ctx.contact._id }, { $set: { followStatus: { value: result, checkedAt: ctx.now } } })
+      const log = { status: 'done' as const, result, ...(result === 'unknown' ? { reason: 'follow_status_unavailable' } : {}) }
+      return { kind: 'next', next: nextNodeId(ctx.graph, node.id, result), log }
+    }
+    case 'end':
+      return { kind: 'end' }
+  }
+}
+
+/** Spec §10.4: asked once per tap; "can't tell" (including platform errors) takes the fallback branch. */
+async function checkFollow(ctx: RunContext): Promise<'following' | 'not_following' | 'unknown'> {
+  try {
+    return await ctx.provider.checkFollowStatus(ctx.providerCtx, ctx.contact.providerUserId)
+  } catch (err) {
+    if (err instanceof ProviderError && err.retryable) throw err
+    ctx.deps.logger.warn({ err }, 'follow status unavailable')
+    return 'unknown'
+  }
+}
+
+/** Policy → rate limit → claim → platform call → record. Never sends the same visit twice. */
+async function sendStep(
+  ctx: RunContext,
+  node: GraphNode,
+  attempt: number,
+  kind: SendKind,
+  message: OutboundMessage,
+  next: string | null,
+): Promise<Outcome> {
+  const stepsCol = ctx.scope.collection<RunStepDoc>('run_steps')
+  const key = { runId: ctx.run._id, nodeId: node.id, attempt }
+  const text = message.text
+  const existing = await stepsCol.findOne(key)
+  if (existing?.status === 'sent') return { kind: 'next', next, log: { status: 'sent', text } }
+  if (existing?.status === 'skipped_policy') return { kind: 'next', next, log: { status: 'skipped_policy', reason: existing.reason ?? '', text } }
+  if (existing?.status === 'failed') return { kind: 'fail', reason: existing.reason ?? 'send_failed', log: { status: 'failed', reason: existing.reason ?? '', text } }
+
+  const record = (status: RunStepDoc['status'], extra: Partial<RunStepDoc> = {}) =>
+    stepsCol.updateOne(key, { $set: { kind, status, ...extra, updatedAt: ctx.now }, $setOnInsert: { createdAt: ctx.now } }, { upsert: true })
+
+  const policy = checkPolicy({
+    kind,
+    now: ctx.now,
+    accountStatus: ctx.account.status,
+    workspaceActive: ctx.workspaceActive,
+    contact: ctx.contact,
+    comment: ctx.comment && ctx.comment.privateReplyRunId?.equals(ctx.run._id) ? { ...ctx.comment, privateReplySentAt: null } : ctx.comment,
+  })
+  if (!policy.ok) {
+    await record('skipped_policy', { reason: policy.reason })
+    return { kind: 'next', next, log: { status: 'skipped_policy', reason: policy.reason, text } }
+  }
+
+  const limit = (ctx.deps.limitsFor ?? hourlyLimitsFor)(ctx.account.provider)[kind]
+  if (limit !== undefined) {
+    const slot = await takeSlot(ctx.deps.data, `send:${ctx.account._id.toHexString()}:${kind}`, limit, RATE_WINDOW_SEC, ctx.now)
+    if (!slot.ok) return { kind: 'retry_later', delaySec: slot.retryAfterSec }
+  }
+
+  if (kind === 'private_reply' && ctx.comment) {
+    // One private reply per comment, across every automation: claim it atomically (spec §10.3).
+    const claim = await ctx.scope.collection<Comment>('comments').updateOne(
+      { _id: ctx.comment._id, $or: [{ privateReplySentAt: { $exists: false } }, { privateReplyRunId: ctx.run._id }] },
+      { $set: { privateReplySentAt: ctx.now, privateReplyRunId: ctx.run._id } },
+    )
+    if (claim.matchedCount === 0) {
+      await record('skipped_policy', { reason: 'already_replied_privately' })
+      return { kind: 'next', next, log: { status: 'skipped_policy', reason: 'already_replied_privately', text } }
+    }
+  }
+
+  await record('sending')
+  try {
+    const sent =
+      kind === 'public_reply'
+        ? await ctx.provider.sendPublicCommentReply(ctx.providerCtx, ctx.run.commentId, message.text)
+        : kind === 'private_reply'
+          ? await ctx.provider.sendPrivateReply(ctx.providerCtx, ctx.run.commentId, message)
+          : await ctx.provider.sendDirectMessage(ctx.providerCtx, ctx.contact.providerUserId, message)
+    await record('sent', { providerRef: sent.id })
+    return { kind: 'next', next, log: { status: 'sent', text } }
+  } catch (err) {
+    if (!(err instanceof ProviderError) || err.retryable) throw err // the queue retries with backoff
+    await record('failed', { reason: err.providerCode })
+    return { kind: 'fail', reason: err.providerCode, log: { status: 'failed', reason: err.providerCode, text } }
+  }
+}

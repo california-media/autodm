@@ -230,6 +230,29 @@ describe('Instagram posts and webhooks', () => {
   })
 })
 
+describe('Instagram quick reply taps', () => {
+  it('keeps the payload of a tapped quick reply so the right run resumes', () => {
+    const events = createInstagramProvider(env).normalizeWebhookEvent({
+      object: 'instagram',
+      entry: [
+        {
+          id: '17841400000000001',
+          time: 1_764_000_000,
+          messaging: [
+            {
+              sender: { id: 'u1' },
+              recipient: { id: '17841400000000001' },
+              timestamp: 1_764_000_004_000,
+              message: { mid: 'mid4', text: 'Send it', quick_reply: { payload: 'autodm:0123456789abcdef01234567:wait_tap' } },
+            },
+          ],
+        },
+      ],
+    })
+    expect(events[0]).toMatchObject({ kind: 'dm', text: 'Send it', payload: 'autodm:0123456789abcdef01234567:wait_tap' })
+  })
+})
+
 describe('Instagram availability', () => {
   it('is offered once the Meta app is configured', () => {
     expect(providerCatalog(env).providers.find((p) => p.id === 'instagram')).toMatchObject({ available: true, reason: null })

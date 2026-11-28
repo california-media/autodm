@@ -45,6 +45,16 @@ describe('ApiStack', () => {
     })
   })
 
+  it('lets the worker queue follow-up automation steps', () => {
+    const policies = t.findResources('AWS::IAM::Policy')
+    const workerSends = Object.values(policies).some(
+      (p) =>
+        JSON.stringify(p.Properties.Roles).includes('WorkerFunction') &&
+        JSON.stringify(p.Properties.PolicyDocument).includes('sqs:SendMessage'),
+    )
+    expect(workerSends).toBe(true)
+  })
+
   it('runs every app Lambda on arm64 with the newest Node runtime and month-long logs', () => {
     const fns = t.findResources('AWS::Lambda::Function', {
       Properties: { Handler: Match.stringLikeRegexp('handler$') },

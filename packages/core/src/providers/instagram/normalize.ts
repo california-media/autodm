@@ -53,6 +53,8 @@ export function normalizeInstagramPayload(provider: ProviderId, payload: unknown
         const mid = str(m.message.mid)
         if (!mid) continue
         const text = typeof m.message.text === 'string' ? m.message.text : undefined
+        // A tap on a quick reply arrives as a message carrying the button's payload.
+        const quickReply = isObj(m.message.quick_reply) ? str(m.message.quick_reply.payload) : undefined
         events.push({
           provider,
           accountProviderId,
@@ -60,6 +62,7 @@ export function normalizeInstagramPayload(provider: ProviderId, payload: unknown
           actor: { providerUserId: sender },
           objectId: mid,
           ...(text !== undefined ? { text } : {}),
+          ...(quickReply ? { payload: quickReply } : {}),
           occurredAt,
           isEcho: m.message.is_echo === true,
         })
