@@ -28,8 +28,15 @@ describe('templates', () => {
     expect(resetPasswordMessage({ to: 'a@x.test', name: 'Ana', url: 'http://r' }).text).toMatch(/1 hour/)
   })
 
+  it('does not put the sign-up name into the confirmation email (final review #5)', () => {
+    const phish = 'Your account is locked, verify at https://evil.example/login'
+    const msg = verifyEmailMessage({ to: 'victim@x.test', name: phish, url: 'http://api.test/verify?token=t' })
+    expect(msg.text).not.toContain('evil.example')
+    expect(msg.html).not.toContain('evil.example')
+  })
+
   it('escapes names in HTML', () => {
-    const msg = verifyEmailMessage({ to: 'a@x.test', name: '<b>Ana</b>', url: 'http://v' })
+    const msg = resetPasswordMessage({ to: 'a@x.test', name: '<b>Ana</b>', url: 'http://v' })
     expect(msg.html).not.toContain('<b>Ana</b>')
     expect(msg.html).toContain('&lt;b&gt;Ana&lt;/b&gt;')
   })

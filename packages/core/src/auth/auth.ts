@@ -11,6 +11,16 @@ import type { Mailer } from '../mail/types.ts'
 export const TRIAL_DAYS = 14
 const DAY_MS = 86_400_000
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
+const MAX_NAME = 80
+
+/** Names appear in the app and in emails; keep them short and non-empty. */
+function checkedName(name: unknown): string {
+  const trimmed = typeof name === 'string' ? name.trim() : ''
+  if (trimmed.length < 1 || trimmed.length > MAX_NAME) {
+    throw new APIError('BAD_REQUEST', { message: `Name must be 1–${MAX_NAME} characters` })
+  }
+  return trimmed
+}
 
 /** Lifecycle callbacks the API wires to audit logging. */
 export interface OrganizationLifecycleHooks {
@@ -68,6 +78,14 @@ export function createAuth(opts: {
     trustedOrigins: [env.APP_ORIGIN],
     database: mongodbAdapter(opts.db, { client: opts.client }),
     disabledPaths: DISABLED_PATHS,
+    databaseHooks: {
+      user: {
+        create: { before: async (user) => ({ data: { ...user, name: checkedName(user.name) } }) },
+        update: {
+          before: async (user) => ('name' in user && user.name !== undefined ? { data: { ...user, name: checkedName(user.name) } } : { data: user }),
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,

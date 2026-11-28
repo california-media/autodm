@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx'
 import { authClient } from '../../lib/auth-client.ts'
+import { resetClientState } from '../../lib/client-state.ts'
 import { sessionQuery } from '../../lib/session.ts'
 import type { ThemePreference } from '../../theme/theme.ts'
 import { useTheme } from '../../theme/ThemeProvider.tsx'
@@ -33,7 +34,7 @@ export function UserMenu() {
 
   const signOut = async () => {
     await authClient.signOut()
-    queryClient.clear()
+    resetClientState(queryClient)
     await router.navigate({ to: '/sign-in' })
   }
 

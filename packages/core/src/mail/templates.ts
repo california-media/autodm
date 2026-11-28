@@ -7,7 +7,8 @@ const escapeHtml = (s: string) =>
 function actionEmail(opts: {
   to: string
   subject: string
-  name: string
+  /** null → generic greeting (used where the name is self-chosen and the address unverified). */
+  name: string | null
   intro: string
   action: string
   url: string
@@ -15,7 +16,7 @@ function actionEmail(opts: {
   ignore: string
 }): MailMessage {
   const text = [
-    `Hi ${opts.name},`,
+    opts.name ? `Hi ${opts.name},` : 'Hi there,',
     '',
     opts.intro,
     '',
@@ -29,7 +30,7 @@ function actionEmail(opts: {
   const html = `<!doctype html><html><body style="margin:0;background:#f6f7fb;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;color:#1b2140">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" style="max-width:480px;background:#ffffff;border:1px solid #e3e6ef;border-radius:14px" cellpadding="0" cellspacing="0"><tr><td style="padding:32px">
-<p style="margin:0 0 16px;font-size:16px">Hi ${escapeHtml(opts.name)},</p>
+<p style="margin:0 0 16px;font-size:16px">${opts.name ? `Hi ${escapeHtml(opts.name)},` : 'Hi there,'}</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.5">${escapeHtml(opts.intro)}</p>
 <p style="margin:0 0 24px"><a href="${escapeHtml(opts.url)}" style="display:inline-block;background:#3550f0;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(opts.action)}</a></p>
 <p style="margin:0;font-size:13px;line-height:1.5;color:#5b6283">This link expires in ${escapeHtml(opts.expires)}. ${escapeHtml(opts.ignore)}</p>
@@ -40,9 +41,14 @@ function actionEmail(opts: {
   return { to: opts.to, subject: opts.subject, text, html }
 }
 
+/**
+ * Sent to an address nobody has proven they own yet, so it must not echo the self-chosen name:
+ * otherwise anyone could put their own text in an AutoDM-branded email to any inbox.
+ */
 export function verifyEmailMessage(opts: { to: string; name: string; url: string }): MailMessage {
   return actionEmail({
     ...opts,
+    name: null,
     subject: 'Confirm your email for AutoDM',
     intro: 'Thanks for signing up. Confirm your email address to finish creating your account.',
     action: 'Confirm email',

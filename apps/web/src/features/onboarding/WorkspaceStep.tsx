@@ -1,5 +1,5 @@
-import { isValidTimeZone, timeZones } from '@autodm/shared'
-import { useMemo, useState } from 'react'
+import { isValidTimeZone, timeZoneOptions } from '@autodm/shared'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/ui/button.tsx'
@@ -27,7 +27,6 @@ export function WorkspaceStep({
   defaultTimeZone?: string
 }) {
   const { t } = useTranslation()
-  const zones = useMemo(() => [...timeZones()].sort(), [])
   const [name, setName] = useState('')
   const [timezone, setTimezone] = useState(defaultTimeZone)
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +62,7 @@ export function WorkspaceStep({
       </FormField>
       <FormField label={t('onboarding.workspace.timezone')} hint={t('onboarding.workspace.timezoneHint')}>
         <NativeSelect value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-          {zones.map((z) => (
+          {timeZoneOptions(timezone).map((z) => (
             <option key={z} value={z}>
               {z.replaceAll('_', ' ')}
             </option>

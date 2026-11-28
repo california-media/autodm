@@ -107,6 +107,11 @@ describe('loadEnv', () => {
     ).toBe(true)
   })
 
+  it('refuses the local test inbox on any production server, even if STAGE was left unset (final review #9)', () => {
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow('MAIL_DRIVER (Not allowed when NODE_ENV=production)')
+    expect(loadEnv({ ...base, NODE_ENV: 'production', MAIL_DRIVER: 'smtp', ...smtp }).MAIL_DRIVER).toBe('smtp')
+  })
+
   it('requires SMTP settings for the smtp driver and Google credentials in pairs', () => {
     expect(() => loadEnv({ ...base, MAIL_DRIVER: 'smtp' })).toThrow(/SMTP_HOST/)
     expect(loadEnv({ ...base, MAIL_DRIVER: 'smtp', ...smtp }).SMTP_PORT).toBe(465)

@@ -38,6 +38,11 @@ describe('WorkspaceSettings', () => {
     expect(await screen.findByText(en.common.saved)).toBeVisible()
   })
 
+  it("keeps a stored time zone selectable even if this browser's list names it differently (final review #1)", async () => {
+    await renderWithRouter(<WorkspaceSettings workspace={{ ...workspace, timezone: 'Asia/Kolkata' }} />)
+    expect(screen.getByLabelText(en.settings.workspace.timezone)).toHaveValue('Asia/Kolkata')
+  })
+
   it('is read-only for agents', async () => {
     await renderWithRouter(<WorkspaceSettings workspace={{ ...workspace, role: 'member' }} />)
     expect(screen.getByLabelText(en.settings.workspace.name)).toBeDisabled()

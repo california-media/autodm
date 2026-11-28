@@ -46,6 +46,14 @@ describe('sign up and email verification', () => {
     expect(apiErrorSchema.parse(await res.json()).error.code).toBe('unauthorized')
   })
 
+  it('limits names to 80 characters on sign-up and profile updates (final review #5)', async () => {
+    expect((await h.signUp('x'.repeat(81), 'long@x.test')).status).toBe(400)
+    expect((await h.signUp('   ', 'blank@x.test')).status).toBe(400)
+    const cookie = await h.signUpVerified('Eve', 'eve@x.test')
+    const res = await h.request('/api/auth/update-user', { cookie, body: { name: 'y'.repeat(5000) } })
+    expect(res.status).toBe(400)
+  })
+
   it('enforces the 10-character password minimum', async () => {
     expect((await h.signUp('Bea', 'bea@x.test', 'short-pw1')).status).toBe(400)
   })
@@ -75,6 +83,13 @@ describe('workspaces through Better Auth', () => {
       body: { name: 'Bad', slug: 'bad-tz-1', timezone: 'Mars/Base' },
     })
     expect(bad.status).toBe(400)
+  })
+
+  it('accepts the modern time zone names browsers send (final review #1)', async () => {
+    const cookie = await h.signUpVerified('Raj', 'raj@x.test')
+    const ws = await h.createWorkspace(cookie, 'Raj Sweets', 'Asia/Kolkata')
+    const res = await h.request(`/v1/w/${ws.slug}`, { method: 'PATCH', cookie, body: { timezone: 'Europe/Kyiv' } })
+    expect(res.status).toBe(200)
   })
 
   it('does not expose organization endpoints AutoDM does not support yet', async () => {

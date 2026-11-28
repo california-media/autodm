@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { AuthLayout } from '../features/auth/AuthLayout.tsx'
 import { GoogleButton, OrDivider } from '../features/auth/GoogleButton.tsx'
 import { SignInForm } from '../features/auth/SignInForm.tsx'
-import { safeNext, sessionQuery } from '../lib/session.ts'
+import { resetClientState } from '../lib/client-state.ts'
+import { safeNext } from '../lib/session.ts'
 import { redirectIfSignedIn } from '../lib/session-guards.ts'
 import { authConfigQuery } from '../lib/workspace.ts'
 
@@ -23,7 +24,7 @@ function SignInPage() {
   const config = useQuery(authConfigQuery)
 
   const onSignedIn = async () => {
-    await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey })
+    resetClientState(queryClient)
     await router.navigate({ href: safeNext(next) })
   }
 

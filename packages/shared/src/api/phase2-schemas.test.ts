@@ -19,6 +19,13 @@ describe('roles and time zones', () => {
     expect(canManageWorkspace('member')).toBe(false)
   })
 
+  it('accepts every IANA name browsers report, including modern renames (final review #1)', () => {
+    for (const tz of ['Asia/Kolkata', 'Europe/Kyiv', 'Asia/Ho_Chi_Minh', 'Asia/Kathmandu', 'America/Argentina/Buenos_Aires']) {
+      expect(isValidTimeZone(tz)).toBe(true)
+    }
+    expect(isValidTimeZone('')).toBe(false)
+  })
+
   it('accepts real IANA time zones and UTC only', () => {
     expect(isValidTimeZone('Asia/Dubai')).toBe(true)
     expect(isValidTimeZone('UTC')).toBe(true)

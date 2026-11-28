@@ -1,8 +1,8 @@
-import { canManageWorkspace, timeZones, updateWorkspaceSchema, workspaceSchema } from '@autodm/shared'
+import { canManageWorkspace, timeZoneOptions, updateWorkspaceSchema, workspaceSchema } from '@autodm/shared'
 import type { Workspace } from '@autodm/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/ui/button.tsx'
@@ -15,7 +15,6 @@ export function WorkspaceSettings({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const editable = canManageWorkspace(workspace.role)
-  const zones = useMemo(() => [...timeZones()].sort(), [])
   // What's saved on the server; compared against the inputs to know what changed.
   const [baseline, setBaseline] = useState({ name: workspace.name, timezone: workspace.timezone })
   const [name, setName] = useState(workspace.name)
@@ -62,7 +61,7 @@ export function WorkspaceSettings({ workspace }: { workspace: Workspace }) {
       </FormField>
       <FormField label={t('settings.workspace.timezone')}>
         <NativeSelect value={timezone} onChange={(e) => setTimezone(e.target.value)} disabled={!editable}>
-          {zones.map((z) => (
+          {timeZoneOptions(timezone).map((z) => (
             <option key={z} value={z}>
               {z.replaceAll('_', ' ')}
             </option>

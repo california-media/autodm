@@ -76,7 +76,8 @@ Prerequisites: everything above, with `ENABLE_SPIKE_ROUTES=true` on the stack an
 2. Run `curl -i <ApiFunctionUrl>v1/health`. Expect `403`.
 3. Hard-refresh `https://app.<domain>/w/x/y`. Expect the app's "This page doesn't exist" page, not a Hostinger 404.
 4. Cold start: wait 15+ minutes, click **API health**, and read `Init Duration` in the CloudWatch log for `AutoDm-dev-Api-ApiFunction…`.
-5. Record the results below, then redeploy with `ENABLE_SPIKE_ROUTES=false` and a production build.
+5. **Login rate limiting per visitor.** Better Auth rate-limits by client IP. Behind CloudFront → Function URL, confirm which header carries the real visitor IP: send a request and check the Lambda log for Better Auth's warning "Rate limiting could not determine a client IP". If it appears, set `advanced.ipAddress.ipAddressHeaders` in `packages/core/src/auth/auth.ts` to a header the API sets itself from the verified CloudFront request (and strips from client input) before real users sign up. Otherwise every visitor shares one limit.
+6. Record the results below, then redeploy with `ENABLE_SPIKE_ROUTES=false` and a production build.
 
 ### Results
 
@@ -89,3 +90,4 @@ Prerequisites: everything above, with `ENABLE_SPIKE_ROUTES=true` on the stack an
 | Queue latency p50 over 10 pings | < 1500 ms | | |
 | Queue latency max | — | | |
 | API cold start (Init Duration) | — | | |
+| Sign-in rate limit is per visitor (no "could not determine a client IP" warning) | ✅ | | |

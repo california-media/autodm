@@ -66,6 +66,9 @@ export const envSchema = z.object(envShape).superRefine((env, ctx) => {
   // Dev-only features must never be reachable on a deployed stage.
   if (env.MAIL_DRIVER === 'dev' && env.STAGE !== 'local') {
     ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'Only allowed when STAGE=local' })
+  } else if (env.MAIL_DRIVER === 'dev' && env.NODE_ENV === 'production') {
+    // Defence in depth: a server that forgot STAGE must still never expose the test inbox (it holds reset links).
+    ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'Not allowed when NODE_ENV=production' })
   }
   if (env.ENABLE_MOCK_PROVIDER && env.STAGE === 'prod') {
     ctx.addIssue({ code: 'custom', path: ['ENABLE_MOCK_PROVIDER'], message: 'Not allowed when STAGE=prod' })
