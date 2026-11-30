@@ -32,6 +32,8 @@ export type SocialAccountDoc = TenantDoc & {
   webhookSubscribed?: boolean
   /** When the comment check last asked the platform for new comments. */
   lastCommentPollAt?: Date
+  /** Set when the platform refused a message because the account switched messages off; cleared when one goes through. */
+  messagesBlockedAt?: Date
 }
 
 interface TrialClaimDoc {

@@ -30,6 +30,11 @@ beforeAll(async () => {
 })
 afterAll(closeMongo)
 
+async function orgOf(slug: string) {
+  const org = await h.data.system<{ _id: ObjectId }>('organization').findOne({ slug })
+  return org?._id as ObjectId
+}
+
 describe('account page', () => {
   it('shows the account with its posts and no comments yet', async () => {
     const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
@@ -57,6 +62,25 @@ describe('account health (go-live)', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ signup: 'ok', problem: null })
     expect((await h.request(`/v1/w/${slugB}/accounts/${accountId}/resubscribe`, { cookie: bob, method: 'POST' })).status).toBe(404)
+  })
+})
+
+describe('messages check (live test 2026-11-30)', () => {
+  it('lets a manager check whether messages work; other workspaces get 404', async () => {
+    const res = await h.request(`/v1/w/${slugA}/accounts/${accountId}/messages/check`, { cookie: ana, method: 'POST' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ messages: 'ok', resent: 0 })
+    expect((await h.request(`/v1/w/${slugB}/accounts/${accountId}/messages/check`, { cookie: bob, method: 'POST' })).status).toBe(404)
+  })
+
+  it('shows on the account page when Instagram blocks messages', async () => {
+    const accounts = h.data.forOrg(await orgOf(slugA)).collection('social_accounts')
+    await accounts.updateOne({ _id: new ObjectId(accountId) }, { $set: { messagesBlockedAt: new Date() } })
+    const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    expect(detail.health).toMatchObject({ messagesBlocked: true, missedMessages: 0 })
+    await h.request(`/v1/w/${slugA}/accounts/${accountId}/messages/check`, { cookie: ana, method: 'POST' })
+    const after = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    expect(after.health.messagesBlocked).toBe(false)
   })
 })
 

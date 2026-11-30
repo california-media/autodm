@@ -19,7 +19,8 @@ import type { SocialProvider } from '../providers/types.ts'
 import { ProviderError } from '../errors.ts'
 import { encryptSecret, parseKeyring } from '../security/crypto.ts'
 import { getTestDb } from '../testing/mongo.ts'
-import { executeRun, expireWaitingRuns, handleProcessedEvent, runStepJob } from './index.ts'
+import type { SocialAccountDoc } from '../accounts/service.ts'
+import { checkMessagesAccess, executeRun, expireWaitingRuns, handleProcessedEvent, retryRun, runStepJob } from './index.ts'
 import type { EngineDeps, RunDoc } from './index.ts'
 
 const env = loadEnv({
@@ -412,6 +413,94 @@ describe('automation engine', () => {
       refusing('sendPublicCommentReply', 'token_invalid')
       await comment('anyone', 'PRICE')
       expect(await scope.collection('social_accounts').findOne({ _id: account._id })).toMatchObject({ status: 'expired', lastError: 'token_invalid' })
+    })
+
+    describe('messages switched off in Instagram (live test 2026-11-30)', () => {
+      const accountDoc = () => scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: account._id })
+      const stats = async (id: string) =>
+        (await scope.collection<{ stats: Record<string, number> } & { _id: ObjectId; orgId: ObjectId }>('automations').findOne({ _id: new ObjectId(id) }))?.stats
+
+      it('warns on the account instead of failing silently', async () => {
+        await automation()
+        refusing('sendPrivateReply', 'messages_access_off')
+        await comment('waqar', 'PRICE')
+        expect((await runs())[0]).toMatchObject({ status: 'failed', error: 'messages_access_off' })
+        const doc = await accountDoc()
+        expect(doc?.messagesBlockedAt).toBeInstanceOf(Date)
+        expect(doc?.status).toBe('active')
+      })
+
+      it('sends the missed message once a check shows messages work again, without a second public reply', async () => {
+        const id = await automation()
+        refusing('sendPrivateReply', 'messages_access_off')
+        await comment('waqar', 'PRICE')
+        providerOverride = undefined
+        expect(await checkMessagesAccess(deps(), orgId, account._id)).toEqual({ messages: 'ok', resent: 1 })
+        await drain()
+        expect((await outbox()).map((o) => o.kind)).toEqual(['public_reply', 'private_reply'])
+        expect((await runs())[0]?.status).toBe('completed')
+        expect((await accountDoc())?.messagesBlockedAt).toBeUndefined()
+        expect(await stats(id)).toEqual({ runs: 1, completed: 1, skipped: 0, failed: 0 })
+      })
+
+      it('keeps the warning and sends nothing while Instagram still refuses', async () => {
+        await automation()
+        refusing('sendPrivateReply', 'messages_access_off')
+        await comment('waqar', 'PRICE')
+        providerOverride = { ...(providerOverride as SocialProvider), checkMessagingAccess: async () => false }
+        expect(await checkMessagesAccess(deps(), orgId, account._id)).toEqual({ messages: 'blocked', resent: 0 })
+        expect(queued.filter((j) => j.type === 'run.step')).toHaveLength(0)
+        expect((await accountDoc())?.messagesBlockedAt).toBeInstanceOf(Date)
+      })
+
+      it('sends the missed messages by itself when the next message goes through', async () => {
+        await automation()
+        refusing('sendPrivateReply', 'messages_access_off')
+        await comment('waqar', 'PRICE')
+        providerOverride = undefined
+        await comment('next.person', 'PRICE')
+        expect((await runs()).map((r) => r.status)).toEqual(['completed', 'completed'])
+        expect((await outbox()).filter((o) => o.kind === 'private_reply')).toHaveLength(2)
+        expect((await accountDoc())?.messagesBlockedAt).toBeUndefined()
+      })
+
+      it('only resends messages Instagram still allows (comments up to 7 days old)', async () => {
+        await automation()
+        refusing('sendPrivateReply', 'messages_access_off')
+        await comment('waqar', 'PRICE')
+        providerOverride = undefined
+        const later = new Date(Date.now() + 8 * DAY)
+        expect(await checkMessagesAccess({ ...deps(), now: () => later }, orgId, account._id)).toEqual({ messages: 'ok', resent: 0 })
+        expect((await runs())[0]?.status).toBe('failed')
+      })
+    })
+
+    describe('sending a failed run again (live test 2026-11-30)', () => {
+      it('picks up at the step that failed', async () => {
+        await automation()
+        refusing('sendPrivateReply', 'temporary_outage')
+        await comment('waqar', 'PRICE')
+        const [failed] = await runs()
+        providerOverride = undefined
+        expect(await retryRun(deps(), orgId, failed?._id as ObjectId)).toBe(true)
+        await drain()
+        const [run] = await runs()
+        expect(run?.status).toBe('completed')
+        expect(run?.log.map((l) => [l.kind, l.status])).toEqual([
+          ['public_reply', 'sent'],
+          ['private_reply', 'failed'],
+          ['private_reply', 'sent'],
+          ['end', 'done'],
+        ])
+      })
+
+      it('refuses runs that did not fail', async () => {
+        await automation()
+        await comment('happy', 'PRICE')
+        const [run] = await runs()
+        expect(await retryRun(deps(), orgId, run?._id as ObjectId)).toBe(false)
+        expect(queued.filter((j) => j.type === 'run.step')).toHaveLength(0)
+      })
     })
   })
 

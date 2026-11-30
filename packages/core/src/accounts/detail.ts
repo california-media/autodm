@@ -7,6 +7,8 @@ import type { SocialPostDoc } from '../posts/sync.ts'
 import { listPracticeOutbox } from '../practice/outbox.ts'
 import type { PracticeOutboxDoc } from '../practice/outbox.ts'
 import type { ContactDoc } from '../events/process.ts'
+import { missedMessagesFilter } from '../engine/retry.ts'
+import type { RunDoc } from '../engine/types.ts'
 import { accountHealth } from './health.ts'
 import { toConnectedAccount } from './service.ts'
 import type { SocialAccountDoc } from './service.ts'
@@ -22,11 +24,13 @@ export async function findAccount(scope: TenantScope, id: string): Promise<Socia
 /** Everything the account page shows: posts, the newest comments and (practice) what AutoDM "sent". */
 export async function getAccountDetail(scope: TenantScope, id: string): Promise<AccountDetail> {
   const account = await findAccount(scope, id)
-  const [posts, comments, outbox, latest] = await Promise.all([
+  const now = new Date()
+  const [posts, comments, outbox, latest, missedMessages] = await Promise.all([
     scope.collection<SocialPostDoc>('social_posts').find({ accountId: account._id }).sort({ postedAt: -1 }).limit(24).toArray(),
     scope.collection<CommentDoc>('comments').find({ accountId: account._id }).sort({ createdAt: -1, _id: -1 }).limit(30).toArray(),
     account.provider === 'mock' ? listPracticeOutbox(scope, account._id, 30) : Promise.resolve([]),
     scope.collection<CommentDoc>('comments').find({ accountId: account._id }, { projection: { receivedAt: 1 } }).sort({ receivedAt: -1 }).limit(1).toArray(),
+    scope.collection<RunDoc>('automation_runs').countDocuments(missedMessagesFilter(account._id, now)),
   ])
   return {
     account: toConnectedAccount(account),
@@ -49,7 +53,7 @@ export async function getAccountDetail(scope: TenantScope, id: string): Promise<
       createdAt: c.createdAt.toISOString(),
     })),
     outbox: await withRecipients(scope, account._id, outbox),
-    health: accountHealth(account, latest[0]?.receivedAt ?? null),
+    health: accountHealth(account, latest[0]?.receivedAt ?? null, now, missedMessages),
   }
 }
 

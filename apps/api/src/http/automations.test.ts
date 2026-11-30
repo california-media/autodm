@@ -148,4 +148,30 @@ describe('automations API', () => {
     expect((await h.request(`${base()}/${id}`, { cookie: bob })).status).toBe(404)
     expect((await h.request(`/v1/w/${slugB}/automations`, { cookie: bob, body: sampleForm({ accountId }) })).status).toBe(400)
   })
+
+  it('lets a manager send a failed run again (live test 2026-11-30)', async () => {
+    const created = await h.request(base(), {
+      cookie: ana,
+      body: sampleForm({ accountId, name: 'Again', keywords: { ...sampleForm().keywords, include: ['AGAIN'] } }),
+    })
+    const id = automationCreatedSchema.parse(await created.json()).id
+    await h.request(`${base()}/${id}/activate`, { cookie: ana, method: 'POST' })
+    await h.request(`/v1/w/${slugA}/practice/comments`, { cookie: ana, body: { accountId, postId: 'mock_post_1', username: 'missed.one', text: 'AGAIN' } })
+    await h.drain()
+    // As if Instagram had refused the message.
+    await h.data.forOrg(new ObjectId(orgA)).collection('automation_runs').updateOne({ automationId: new ObjectId(id) }, { $set: { status: 'failed', error: 'messages_access_off' } })
+    const before = automationRunListSchema.parse(await (await h.request(`${base()}/${id}/runs`, { cookie: ana })).json())
+    expect(before.runs[0]).toMatchObject({ status: 'failed', canRetry: true })
+    const retry = `${base()}/${id}/runs/${before.runs[0]?.id}/retry`
+    expect((await h.request(retry, { cookie: cy, method: 'POST' })).status).toBe(403)
+    expect((await h.request(`/v1/w/${slugB}/automations/${id}/runs/${before.runs[0]?.id}/retry`, { cookie: bob, method: 'POST' })).status).toBe(404)
+    expect((await h.request(`${base()}/${id}/runs/${'0'.repeat(24)}/retry`, { cookie: ana, method: 'POST' })).status).toBe(404)
+    const res = await h.request(retry, { cookie: ana, method: 'POST' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ retried: true })
+    await h.drain()
+    const after = automationRunListSchema.parse(await (await h.request(`${base()}/${id}/runs`, { cookie: ana })).json())
+    expect(after.runs[0]).toMatchObject({ status: 'completed', canRetry: false })
+    expect(await (await h.request(retry, { cookie: ana, method: 'POST' })).json()).toEqual({ retried: false })
+  })
 })

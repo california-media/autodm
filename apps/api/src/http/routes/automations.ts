@@ -9,8 +9,9 @@ import {
   resumeAutomation,
   updateDraft,
 } from '@autodm/core/automations'
-import { listAutomationRuns } from '@autodm/core/engine'
-import { simpleAutomationSchema } from '@autodm/shared'
+import { listAutomationRuns, retryAutomationRun } from '@autodm/core/engine'
+import { parseKeyring } from '@autodm/core/security'
+import { runRetriedSchema, simpleAutomationSchema } from '@autodm/shared'
 import type { AutomationDetail, AutomationList, AutomationRunList } from '@autodm/shared'
 import { Hono } from 'hono'
 import { requireUser } from '../middleware/session.ts'
@@ -23,6 +24,7 @@ export function automationRoutes(deps: AppDeps) {
   const user = requireUser(deps.auth)
   const member = requireMember(deps)
   const manager = requireMember(deps, { manage: true })
+  const keyring = parseKeyring(deps.env.TOKEN_ENCRYPTION_KEYS)
 
   return new Hono<AppEnv>()
     .get('/w/:workspace/automations', user, member, async (c) => {
@@ -54,6 +56,16 @@ export function automationRoutes(deps: AppDeps) {
     .get('/w/:workspace/automations/:id/runs', user, member, async (c) => {
       const body: AutomationRunList = { runs: await listAutomationRuns(c.get('tenant').scope, c.req.param('id')) }
       return c.json(body)
+    })
+    .post('/w/:workspace/automations/:id/runs/:runId/retry', user, manager, async (c) => {
+      const tenant = c.get('tenant')
+      const retried = await retryAutomationRun(
+        { data: deps.data, env: deps.env, keyring, logger: c.get('logger'), queue: deps.queue },
+        tenant.orgId,
+        c.req.param('id'),
+        c.req.param('runId'),
+      )
+      return c.json(runRetriedSchema.parse({ retried }))
     })
     .put('/w/:workspace/automations/:id', user, manager, async (c) => {
       const form = await parseBody(c, simpleAutomationSchema)

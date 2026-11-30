@@ -76,8 +76,12 @@ export const automationRunSchema = z.object({
   comment: z.object({ text: z.string() }).nullable(),
   createdAt: z.iso.datetime(),
   log: z.array(runLogEntrySchema),
+  /** A failed run Instagram may still accept (comment up to 7 days old): the owner can send it again. */
+  canRetry: z.boolean(),
 })
 export type AutomationRun = z.infer<typeof automationRunSchema>
 
 export const automationRunListSchema = z.object({ runs: z.array(automationRunSchema) })
+
+export const runRetriedSchema = z.object({ retried: z.boolean() })
 export type AutomationRunList = z.infer<typeof automationRunListSchema>

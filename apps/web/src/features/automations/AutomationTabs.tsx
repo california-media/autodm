@@ -28,7 +28,7 @@ export function AutomationTabs({
         <TabsTrigger value="edit">{t('automations.tabs.edit')}</TabsTrigger>
       </TabsList>
       <TabsContent value="runs">
-        <RunLog slug={slug} automationId={automationId} practiceAccountId={practiceAccountId} titleHidden />
+        <RunLog slug={slug} automationId={automationId} practiceAccountId={practiceAccountId} canManage={canManage} titleHidden />
       </TabsContent>
       <TabsContent value="edit" forceMount className="data-[state=inactive]:hidden">
         <AutomationEditor slug={slug} canManage={canManage} automationId={automationId} />

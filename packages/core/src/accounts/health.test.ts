@@ -33,4 +33,13 @@ describe('account health (go-live)', () => {
   it('treats accounts connected before sign-ups were recorded as unknown, not failed', () => {
     expect(accountHealth({ ...base, webhookSubscribed: undefined }, null, NOW)).toMatchObject({ signup: 'unknown', receiving: 'not_yet' })
   })
+
+  it('warns when Instagram blocks messages, with how many people are waiting (live test 2026-11-30)', () => {
+    expect(accountHealth({ ...base, messagesBlockedAt: new Date(NOW.getTime() - DAY) }, new Date(NOW.getTime() - DAY), NOW, 2)).toMatchObject({
+      receiving: 'yes',
+      messagesBlocked: true,
+      missedMessages: 2,
+    })
+    expect(accountHealth(base, null, NOW)).toMatchObject({ messagesBlocked: false, missedMessages: 0 })
+  })
 })

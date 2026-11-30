@@ -202,6 +202,7 @@ describe('RunLog', () => {
             contact: { username: 'x' },
             comment: { text: 'PRICE' },
             createdAt: '2026-11-28T10:00:00.000Z',
+            canRetry: false,
             log: [{ nodeId: 'private_reply', kind: 'private_reply', status: 'failed', reason: 'not_approved', text: 'Hi', at: '2026-11-28T10:00:00.000Z' }],
           },
         ],
@@ -211,9 +212,43 @@ describe('RunLog', () => {
     expect(await screen.findByText(`Couldn't send: ${en.automations.runs.reasons.not_approved}`)).toBeVisible()
   })
 
+  describe('sending a failed run again (live test 2026-11-30)', () => {
+    const failed = {
+      runs: [
+        {
+          id: 'r9',
+          status: 'failed',
+          error: 'messages_access_off',
+          contact: { username: 'waqar' },
+          comment: { text: 'PRICE' },
+          createdAt: '2026-11-30T12:07:55.000Z',
+          canRetry: true,
+          log: [{ nodeId: 'private_reply', kind: 'private_reply', status: 'failed', reason: 'messages_access_off', text: 'Hi', at: '2026-11-30T12:07:55.000Z' }],
+        },
+      ],
+    }
+
+    it('lets a manager send it again', async () => {
+      const user = userEvent.setup()
+      fetchMock.mockImplementation(async (_url, init) => (init?.method === 'POST' ? json({ retried: true }) : json(failed)))
+      await renderWithRouter(<RunLog slug="maya" automationId="auto1" canManage />)
+      await user.click(await screen.findByRole('button', { name: en.automations.runs.retry }))
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith('https://api.test/v1/w/maya/automations/auto1/runs/r9/retry', expect.objectContaining({ method: 'POST' })),
+      )
+    })
+
+    it('hides Send again from members who cannot manage', async () => {
+      fetchMock.mockImplementation(async () => json(failed))
+      await renderWithRouter(<RunLog slug="maya" automationId="auto1" canManage={false} />)
+      await screen.findByText(/@waqar/)
+      expect(screen.queryByRole('button', { name: en.automations.runs.retry })).toBeNull()
+    })
+  })
+
   it('says why a run stopped (final review M1)', async () => {
     fetchMock.mockImplementation(async () =>
-      json({ runs: [{ id: 'r2', status: 'failed', error: 'too_many_steps', contact: { username: 'x' }, comment: { text: 'PRICE' }, createdAt: '2026-11-28T10:00:00.000Z', log: [] }] }),
+      json({ runs: [{ id: 'r2', status: 'failed', error: 'too_many_steps', contact: { username: 'x' }, comment: { text: 'PRICE' }, createdAt: '2026-11-28T10:00:00.000Z', canRetry: false, log: [] }] }),
     )
     await renderWithRouter(<RunLog slug="maya" automationId="auto1" />)
     expect(await screen.findByText('Stopped: it went around too many times')).toBeVisible()
@@ -230,6 +265,7 @@ describe('RunLog', () => {
             contact: { username: 'happy.customer' },
             comment: { text: 'PRICE please' },
             createdAt: '2026-11-28T10:00:00.000Z',
+            canRetry: false,
             log: [
               { nodeId: 'public_reply', kind: 'public_reply', status: 'sent', text: 'Sent you a DM 💌', at: '2026-11-28T10:00:00.000Z' },
               { nodeId: 'private_reply', kind: 'private_reply', status: 'skipped_policy', reason: 'comment_too_old', text: 'Here', at: '2026-11-28T10:00:00.000Z' },

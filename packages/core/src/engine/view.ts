@@ -4,12 +4,13 @@ import { ObjectId } from '../db/index.ts'
 import type { TenantScope } from '../db/index.ts'
 import { NotFoundError } from '../errors.ts'
 import type { CommentDoc, ContactDoc } from '../events/process.ts'
+import { canRetryRun } from './retry.ts'
 import { runsOf } from './runs.ts'
 
 const OBJECT_ID_HEX = /^[0-9a-f]{24}$/i
 
 /** The automation's newest runs with who triggered them and what happened at each step. */
-export async function listAutomationRuns(scope: TenantScope, automationId: string, limit = 50): Promise<AutomationRun[]> {
+export async function listAutomationRuns(scope: TenantScope, automationId: string, limit = 50, now = new Date()): Promise<AutomationRun[]> {
   const automation = OBJECT_ID_HEX.test(automationId)
     ? await scope.collection<AutomationDoc>('automations').findOne({ _id: new ObjectId(automationId), status: { $ne: 'archived' } }, { projection: { _id: 1 } })
     : null
@@ -39,6 +40,7 @@ export async function listAutomationRuns(scope: TenantScope, automationId: strin
         ...(l.result ? { result: l.result } : {}),
         at: l.at.toISOString(),
       })),
+      canRetry: canRetryRun(r, now),
     }
   })
 }

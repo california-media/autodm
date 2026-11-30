@@ -76,10 +76,18 @@ export const accountHealthSchema = z.object({
   problem: z.string().nullable(),
   lastCommentAt: z.iso.datetime().nullable(),
   accessExpiresAt: z.iso.datetime().nullable(),
+  /** Instagram refused a message because the account switched messages off. */
+  messagesBlocked: z.boolean(),
+  /** People whose message failed that way and who AutoDM still can message (comments up to 7 days old). */
+  missedMessages: z.number().int().nonnegative(),
 })
 export type AccountHealth = z.infer<typeof accountHealthSchema>
 
 export const resubscribeResultSchema = z.object({ signup: z.enum(['ok', 'failed']), problem: z.string().nullable() })
+
+/** "Check again": are messages allowed now, and how many missed messages AutoDM sent because of it. */
+export const messagesCheckResultSchema = z.object({ messages: z.enum(['ok', 'blocked']), resent: z.number().int().nonnegative() })
+export type MessagesCheckResult = z.infer<typeof messagesCheckResultSchema>
 
 export const accountDetailSchema = z.object({
   account: connectedAccountSchema,

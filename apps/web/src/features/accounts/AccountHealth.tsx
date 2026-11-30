@@ -1,7 +1,7 @@
-import { resubscribeResultSchema } from '@autodm/shared'
+import { messagesCheckResultSchema, resubscribeResultSchema } from '@autodm/shared'
 import type { AccountHealth as Health } from '@autodm/shared'
 import { useMutation } from '@tanstack/react-query'
-import { CircleAlert, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, MessageCircleOff, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/ui/button.tsx'
 import { apiFetch } from '../../lib/api.ts'
@@ -30,6 +30,12 @@ export function AccountHealth({
     mutationFn: () => apiFetch(`/v1/w/${slug}/accounts/${accountId}/resubscribe`, resubscribeResultSchema, { method: 'POST' }),
     onSuccess: onChanged,
   })
+  // Asks Instagram whether messages work now; if so, AutoDM sends the missed ones and the warning goes.
+  const checkMessages = useMutation({
+    mutationFn: () => apiFetch(`/v1/w/${slug}/accounts/${accountId}/messages/check`, messagesCheckResultSchema, { method: 'POST' }),
+    onSuccess: onChanged,
+  })
+  const checked = checkMessages.data
   const problemText = health.problem
     ? KNOWN_PROBLEMS.has(health.problem)
       ? t(`accountDetail.health.problems.${health.problem as 'not_approved'}`)
@@ -94,6 +100,33 @@ export function AccountHealth({
           </div>
         </div>
       )}
+      {health.messagesBlocked ? (
+        <div className="flex items-start gap-3 border-t pt-3">
+          <MessageCircleOff className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
+          <div className="grid gap-2">
+            <p className="font-medium">{t('accountDetail.messages.title')}</p>
+            <p className="text-sm text-muted-foreground">{t('accountDetail.messages.fix')}</p>
+            {health.missedMessages > 0 ? <p className="text-sm">{t('accountDetail.messages.waiting', { count: health.missedMessages })}</p> : null}
+            {canManage ? (
+              <Button variant="outline" size="sm" className="justify-self-start" disabled={checkMessages.isPending} onClick={() => checkMessages.mutate()}>
+                <RefreshCw aria-hidden />
+                {t('accountDetail.messages.check')}
+              </Button>
+            ) : null}
+            {checked?.messages === 'blocked' ? (
+              <p role="status" className="text-sm text-destructive">
+                {t('accountDetail.messages.stillBlocked')}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {checked?.messages === 'ok' ? (
+        <p role="status" className="flex items-center gap-2 border-t pt-3 text-sm text-success">
+          <CircleCheck className="size-4 shrink-0" aria-hidden />
+          {checked.resent > 0 ? t('accountDetail.messages.ok', { count: checked.resent }) : t('accountDetail.messages.okNone')}
+        </p>
+      ) : null}
       {health.accessExpiresAt && !practice ? (
         <p className="border-t pt-3 text-xs text-muted-foreground">{t('accountDetail.health.accessUntil', { date: formatDate(health.accessExpiresAt) })}</p>
       ) : null}

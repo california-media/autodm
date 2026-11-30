@@ -304,3 +304,28 @@ describe('Unified Login webhooks', () => {
     expect(events[0]).toMatchObject({ kind: 'comment', objectId: 'c9', actor: { providerUserId: 'u1' }, postId: 'm1', text: 'PRICE' })
   })
 })
+
+describe('Instagram messages check (live test 2026-11-30)', () => {
+  const blocked = {
+    status: 403,
+    body: { error: { message: '(#200) The account owner has disabled access to Instagram Direct Messaging Outside of Instagram App.', type: 'OAuthException', code: 200 } },
+  }
+
+  it('reads one conversation to learn whether messages are allowed', async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: { data: [] } } })
+    expect(await createInstagramProvider(env, fetchImpl).checkMessagingAccess(ctx)).toBe(true)
+    const url = new URL(calls[0]?.url ?? '')
+    expect(url.searchParams.get('platform')).toBe('instagram')
+    expect(url.searchParams.get('appsecret_proof')).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('answers false when the account switched messages off', async () => {
+    const { fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: blocked })
+    expect(await createInstagramProvider(env, fetchImpl).checkMessagingAccess(ctx)).toBe(false)
+  })
+
+  it('passes other errors on instead of guessing', async () => {
+    const { fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { status: 400, body: { error: { message: 'Invalid', code: 190 } } } })
+    await expect(createInstagramProvider(env, fetchImpl).checkMessagingAccess(ctx)).rejects.toMatchObject({ providerCode: 'token_invalid' })
+  })
+})

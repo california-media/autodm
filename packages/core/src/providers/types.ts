@@ -63,6 +63,11 @@ export interface SocialProvider extends OAuthProvider {
   sendDirectMessage(ctx: ProviderContext, recipientId: string, message: OutboundMessage): Promise<{ id: string }>
   checkFollowStatus(ctx: ProviderContext, userId: string): Promise<'following' | 'not_following' | 'unknown'>
   /**
+   * Read-only: does the platform currently let AutoDM message for this account? `false` only when the
+   * platform says the account switched messages off; any other error is thrown, never guessed.
+   */
+  checkMessagingAccess(ctx: ProviderContext): Promise<boolean>
+  /**
    * Comment check for platforms whose comment notifications may not arrive (e.g. Instagram before App
    * Review): recent comments on recent posts, newer than `since`, as comment events.
    */

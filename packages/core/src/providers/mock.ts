@@ -106,6 +106,8 @@ export function createMockProvider(env: MockEnv): SocialProvider {
       }
       return userId.endsWith('_nonfollower') ? 'not_following' : userId.endsWith('_follower') ? 'following' : 'unknown'
     },
+    // Practice accounts can always "message".
+    checkMessagingAccess: async () => true,
     verifyWebhook: ({ rawBody, headers }) => verifyHubSignature(mockWebhookKey(env), rawBody, headers.get('x-hub-signature-256')),
     normalizeWebhookEvent: (payload) => normalizeInstagramPayload('mock', payload),
   }

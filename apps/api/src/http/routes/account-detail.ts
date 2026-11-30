@@ -1,11 +1,12 @@
 import { findAccount, getAccountDetail, resubscribeAccount } from '@autodm/core/accounts'
+import { checkMessagesAccess } from '@autodm/core/engine'
 import { NotFoundError } from '@autodm/core/errors'
 import { ingestWebhook } from '@autodm/core/events'
 import { syncPosts } from '@autodm/core/posts'
 import { buildPracticeCommentWebhook } from '@autodm/core/practice'
 import { getProvider } from '@autodm/core/providers'
 import { parseKeyring } from '@autodm/core/security'
-import { practiceCommentSchema, resubscribeResultSchema } from '@autodm/shared'
+import { messagesCheckResultSchema, practiceCommentSchema, resubscribeResultSchema } from '@autodm/shared'
 import type { AccountDetail } from '@autodm/shared'
 import { Hono } from 'hono'
 import { requireUser } from '../middleware/session.ts'
@@ -35,6 +36,18 @@ export function accountDetailRoutes(deps: AppDeps) {
       const account = await findAccount(tenant.scope, c.req.param('id'))
       const result = await resubscribeAccount({ data: deps.data, env: deps.env, keyring, logger: c.get('logger') }, tenant.orgId, account._id)
       return c.json(resubscribeResultSchema.parse(result))
+    })
+    // "Check again" after the owner switched Instagram messages back on: read-only check, then the
+    // messages Instagram refused meanwhile are sent.
+    .post('/w/:workspace/accounts/:id/messages/check', user, manager, async (c) => {
+      const tenant = c.get('tenant')
+      const account = await findAccount(tenant.scope, c.req.param('id'))
+      const result = await checkMessagesAccess(
+        { data: deps.data, env: deps.env, keyring, logger: c.get('logger'), queue: deps.queue },
+        tenant.orgId,
+        account._id,
+      )
+      return c.json(messagesCheckResultSchema.parse(result))
     })
     .post('/w/:workspace/practice/comments', user, member, async (c) => {
       const input = await parseBody(c, practiceCommentSchema)

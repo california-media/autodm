@@ -9,9 +9,11 @@ const RECENT_MS = 30 * 86_400_000
  * a plain tick without evidence: a recent comment.
  */
 export function accountHealth(
-  account: Pick<SocialAccountDoc, 'status' | 'webhookSubscribed' | 'lastError' | 'tokenExpiresAt'>,
+  account: Pick<SocialAccountDoc, 'status' | 'webhookSubscribed' | 'lastError' | 'tokenExpiresAt' | 'messagesBlockedAt'>,
   lastCommentAt: Date | null,
   now = new Date(),
+  /** Failed messages AutoDM will send once messages work again. */
+  missedMessages = 0,
 ): AccountHealth {
   const signup = account.webhookSubscribed === true ? 'ok' : account.webhookSubscribed === false ? 'failed' : 'unknown'
   const problem =
@@ -27,5 +29,7 @@ export function accountHealth(
     problem,
     lastCommentAt: lastCommentAt?.toISOString() ?? null,
     accessExpiresAt: account.tokenExpiresAt?.toISOString() ?? null,
+    messagesBlocked: account.messagesBlockedAt !== undefined,
+    missedMessages,
   }
 }

@@ -1,10 +1,13 @@
+import { runRetriedSchema } from '@autodm/shared'
 import type { AutomationRun } from '@autodm/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, CircleSlash, Clock, Hand, UserCheck, X } from 'lucide-react'
+import { Check, CircleSlash, Clock, Hand, RotateCw, UserCheck, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../components/ui/badge.tsx'
+import { Button } from '../../components/ui/button.tsx'
 import { Skeleton } from '../../components/ui/skeleton.tsx'
+import { apiFetch } from '../../lib/api.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { automationRunsQuery } from './queries.ts'
 import { reasonText, runHeadline, stepSentence } from './sentences.ts'
@@ -28,15 +31,24 @@ export function RunLog({
   automationId,
   practiceAccountId,
   titleHidden,
+  canManage = false,
 }: {
   slug: string
   automationId: string
   practiceAccountId?: string | undefined
+  /** Managers can send a failed run again (for example after switching Instagram messages back on). */
+  canManage?: boolean
   /** When a tab already names the section. */
   titleHidden?: boolean
 }) {
   const { t } = useTranslation()
-  const runs = useQuery({ ...automationRunsQuery(slug, automationId), refetchInterval: 4000, refetchIntervalInBackground: false })
+  const runsQuery = automationRunsQuery(slug, automationId)
+  const runs = useQuery({ ...runsQuery, refetchInterval: 4000, refetchIntervalInBackground: false })
+  const queryClient = useQueryClient()
+  const retry = useMutation({
+    mutationFn: (runId: string) => apiFetch(`/v1/w/${slug}/automations/${automationId}/runs/${runId}/retry`, runRetriedSchema, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: runsQuery.queryKey }),
+  })
   return (
     <section aria-labelledby="runs-title" className="grid gap-4">
       <h2 id="runs-title" className={titleHidden ? 'sr-only' : 'font-semibold tracking-tight'}>
@@ -64,6 +76,12 @@ export function RunLog({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 text-[0.9375rem] font-medium break-words">{runHeadline(t, run)}</p>
                 <div className="flex items-center gap-2">
+                  {canManage && run.canRetry ? (
+                    <Button variant="outline" size="sm" disabled={retry.isPending} onClick={() => retry.mutate(run.id)}>
+                      <RotateCw aria-hidden />
+                      {t('automations.runs.retry')}
+                    </Button>
+                  ) : null}
                   <Badge variant={STATUS_VARIANT[run.status]}>{t(`automations.runs.status.${run.status}`)}</Badge>
                   <time className="text-xs text-muted-foreground" dateTime={run.createdAt}>
                     {formatDateTime(run.createdAt)}

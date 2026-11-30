@@ -24,7 +24,7 @@ const detail = {
     { id: 'c1', postId: 'mock_post_1', author: { username: 'happy.customer' }, text: 'Love these!', isOwn: false, createdAt: '2026-11-28T11:00:00.000Z' },
   ],
   outbox: [],
-  health: { receiving: 'yes', signup: 'ok', problem: null, lastCommentAt: '2026-11-28T11:00:00.000Z', accessExpiresAt: null },
+  health: { receiving: 'yes', signup: 'ok', problem: null, lastCommentAt: '2026-11-28T11:00:00.000Z', accessExpiresAt: null, messagesBlocked: false, missedMessages: 0 },
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const fetchMock = vi.fn<typeof fetch>()
@@ -101,7 +101,7 @@ describe('AccountDetail', () => {
         practice: false,
         account: { ...detail.account, provider: 'instagram' },
         comments: [],
-        health: { receiving: 'not_yet', signup: 'ok', problem: null, lastCommentAt: null, accessExpiresAt: null },
+        health: { receiving: 'not_yet', signup: 'ok', problem: null, lastCommentAt: null, accessExpiresAt: null, messagesBlocked: false, missedMessages: 0 },
       }),
     )
     await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
@@ -115,7 +115,7 @@ describe('AccountDetail', () => {
     fetchMock.mockImplementation(async (_url, init) =>
       init?.method === 'POST'
         ? json({ signup: 'ok', problem: null })
-        : json({ ...detail, health: { receiving: 'problem', signup: 'failed', problem: 'not_approved', lastCommentAt: null, accessExpiresAt: null } }),
+        : json({ ...detail, health: { receiving: 'problem', signup: 'failed', problem: 'not_approved', lastCommentAt: null, accessExpiresAt: null, messagesBlocked: false, missedMessages: 0 } }),
     )
     await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
     expect(await screen.findByText(en.accountDetail.health.problems.not_approved)).toBeVisible()
@@ -129,11 +129,46 @@ describe('AccountDetail', () => {
         ...detail,
         practice: false,
         account: { ...detail.account, provider: 'instagram' },
-        health: { receiving: 'not_yet', signup: 'unknown', problem: null, lastCommentAt: null, accessExpiresAt: null },
+        health: { receiving: 'not_yet', signup: 'unknown', problem: null, lastCommentAt: null, accessExpiresAt: null, messagesBlocked: false, missedMessages: 0 },
       }),
     )
     await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
     expect(await screen.findByRole('button', { name: en.accountDetail.health.retry })).toBeVisible()
+  })
+
+  describe('messages blocked by Instagram (live test 2026-11-30)', () => {
+    const blocked = {
+      ...detail,
+      practice: false,
+      account: { ...detail.account, provider: 'instagram' },
+      health: { ...detail.health, messagesBlocked: true, missedMessages: 2 },
+    }
+
+    it('says how to fix it, who is waiting, and sends the missed messages after Check again', async () => {
+      const user = userEvent.setup()
+      fetchMock.mockImplementation(async (_url, init) => (init?.method === 'POST' ? json({ messages: 'ok', resent: 2 }) : json(blocked)))
+      await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+      expect(await screen.findByText(en.accountDetail.messages.title)).toBeVisible()
+      expect(screen.getByText(en.accountDetail.messages.fix)).toBeVisible()
+      expect(screen.getByText('2 people are waiting for their messages. AutoDM sends them as soon as messages work again.')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: en.accountDetail.messages.check }))
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('https://api.test/v1/w/maya/accounts/a1/messages/check', expect.objectContaining({ method: 'POST' })))
+      expect(await screen.findByText('Messages work again. Sent 2 missed messages.')).toBeVisible()
+    })
+
+    it('says so when Instagram still refuses', async () => {
+      const user = userEvent.setup()
+      fetchMock.mockImplementation(async (_url, init) => (init?.method === 'POST' ? json({ messages: 'blocked', resent: 0 }) : json(blocked)))
+      await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+      await user.click(await screen.findByRole('button', { name: en.accountDetail.messages.check }))
+      expect(await screen.findByText(en.accountDetail.messages.stillBlocked)).toBeVisible()
+    })
+
+    it('shows nothing about messages when they work', async () => {
+      await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+      await screen.findByText(en.accountDetail.health.yes)
+      expect(screen.queryByText(en.accountDetail.messages.title)).toBeNull()
+    })
   })
 
   it('shows the platform name instead of a fixed label', async () => {

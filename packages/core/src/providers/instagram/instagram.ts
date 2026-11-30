@@ -232,6 +232,21 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       }
     },
 
+    // Meta answers (#200) "disabled access to Instagram Direct Messaging" here too while "Allow access to
+    // messages" is off, so one read tells whether a send would be refused, without messaging anyone.
+    checkMessagingAccess: async (ctx) => {
+      try {
+        await graphRequest<unknown>(
+          fetchImpl,
+          withQuery(`${graph}/${account(ctx)}/conversations`, { platform: 'instagram', limit: 1, fields: 'id', ...auth(ctx.accessToken) }),
+        )
+        return true
+      } catch (err) {
+        if (err instanceof ProviderError && err.providerCode === 'messages_access_off') return false
+        throw err
+      }
+    },
+
     listRecentComments: async (ctx, { since, mediaLimit }) => {
       const media = await graphRequest<{ data?: { id: string }[] }>(
         fetchImpl,

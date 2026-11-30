@@ -13,6 +13,7 @@ import { randomToken } from '../security/random.ts'
 import { checkPolicy, workspaceCanSend } from './policy.ts'
 import type { SendKind } from './policy.ts'
 import { hourlyLimitsFor, RATE_WINDOW_SEC, takeSlot } from './ratelimit.ts'
+import { resendMissedMessages } from './retry.ts'
 import { enqueueStep, loadVersion, runsOf } from './runs.ts'
 import type { EngineDeps, RunDoc, RunLogEntry, RunStatus, RunStepDoc } from './types.ts'
 import { MAX_DELAY_SEC } from '../queue/types.ts'
@@ -295,6 +296,7 @@ async function sendStep(
           ? await ctx.provider.sendPrivateReply(ctx.providerCtx, ctx.run.commentId, message)
           : await ctx.provider.sendDirectMessage(ctx.providerCtx, ctx.contact.providerUserId, message)
     await record('sent', { providerRef: sent.id })
+    if (kind !== 'public_reply' && ctx.account.messagesBlockedAt) await messagesWorkAgain(ctx)
     return { kind: 'next', next, log: { status: 'sent', text } }
   } catch (err) {
     if (!(err instanceof ProviderError) || err.retryable) throw err // the queue retries with backoff
@@ -303,6 +305,13 @@ async function sendStep(
     if (skip) {
       await record('skipped_policy', { reason: skip })
       return { kind: 'next', next, log: { status: 'skipped_policy', reason: skip, text } }
+    }
+    if (err.providerCode === 'messages_access_off') {
+      // Not this person's fault: the account switched messages off. The account page says how to fix it,
+      // and the message is sent again once messages work (resendMissedMessages).
+      await ctx.scope
+        .collection<SocialAccountDoc>('social_accounts')
+        .updateOne({ _id: ctx.account._id, messagesBlockedAt: { $exists: false } }, { $set: { messagesBlockedAt: ctx.now, updatedAt: ctx.now } })
     }
     if (err.providerCode === 'token_invalid') {
       // Instagram no longer accepts this access: the account page asks the owner to reconnect.
@@ -313,6 +322,14 @@ async function sendStep(
     await record('failed', { reason: err.providerCode })
     return { kind: 'fail', reason: err.providerCode, log: { status: 'failed', reason: err.providerCode, text } }
   }
+}
+
+/** A message went through, so Instagram allows messages again: clear the warning and send what was missed. */
+async function messagesWorkAgain(ctx: RunContext): Promise<void> {
+  const cleared = await ctx.scope
+    .collection<SocialAccountDoc>('social_accounts')
+    .updateOne({ _id: ctx.account._id, messagesBlockedAt: { $exists: true } }, { $unset: { messagesBlockedAt: '' } })
+  if (cleared.modifiedCount === 1) await resendMissedMessages(ctx.deps, ctx.scope.orgId, ctx.account._id)
 }
 
 /**

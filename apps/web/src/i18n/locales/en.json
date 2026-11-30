@@ -469,6 +469,17 @@
       "retry": "Try again",
       "retried": "Instagram accepted the request.",
       "accessUntil": "Access renews automatically. Current access lasts until {{date}}."
+    },
+    "messages": {
+      "title": "Instagram is blocking AutoDM's messages",
+      "fix": "Replies under comments still go out, but private messages don't. In the Instagram app, logged in as this account: Settings → Messages and story replies → Connected tools → turn on Allow access to messages. Then press Check again.",
+      "waiting_one": "{{count}} person is waiting for their message. AutoDM sends it as soon as messages work again.",
+      "waiting_other": "{{count}} people are waiting for their messages. AutoDM sends them as soon as messages work again.",
+      "check": "Check again",
+      "ok_one": "Messages work again. Sent {{count}} missed message.",
+      "ok_other": "Messages work again. Sent {{count}} missed messages.",
+      "okNone": "Messages work again.",
+      "stillBlocked": "Instagram still says messages are switched off for this account. On this account (not the one that commented), switch Allow access to messages off and on again, then reconnect it on the Connected accounts page."
     }
   },
   "automations": {
@@ -602,6 +613,7 @@
     },
     "runs": {
       "title": "Recent runs",
+      "retry": "Send again",
       "empty": "No runs yet. Send a practice comment and it shows up here within seconds.",
       "practice": "Open the practice account",
       "trigger": "@{{username}} commented “{{text}}”",
