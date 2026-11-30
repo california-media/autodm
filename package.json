@@ -22,7 +22,8 @@
     "dev:web": "npm run dev -w @autodm/web",
     "golive:params": "node --import tsx apps/api/src/golive/params.cli.ts",
     "golive:check": "node --import tsx apps/api/src/golive/check.cli.ts",
-    "golive:site": "node --import tsx apps/api/src/golive/site.cli.ts"
+    "golive:site": "node --import tsx apps/api/src/golive/site.cli.ts",
+    "golive:indexes": "node --import tsx apps/api/src/golive/indexes.cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

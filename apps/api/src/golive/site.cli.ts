@@ -1,16 +1,20 @@
-/** npm run golive:site -- --api https://api.<domain> → dist/hostinger-site.zip (upload and extract in the subdomain's folder). */
+/** npm run golive:site -- --api https://api.<domain> --contact <email> → dist/hostinger-site.zip (upload and extract in the subdomain's folder). */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { siteBuildEnv } from './site.ts'
 
-const { values: args } = parseArgs({ options: { api: { type: 'string' } } })
-if (!args.api || !/^https:\/\//.test(args.api)) {
-  console.error('Usage: npm run golive:site -- --api https://api.<domain>')
+const { values: args } = parseArgs({ options: { api: { type: 'string' }, contact: { type: 'string' } } })
+let buildEnv: ReturnType<typeof siteBuildEnv>
+try {
+  buildEnv = siteBuildEnv(args)
+} catch (err) {
+  console.error(`✗ ${(err as Error).message}\nUsage: npm run golive:site -- --api https://api.<domain> --contact <email>`)
   process.exit(2)
 }
 const root = resolve(import.meta.dirname, '../../../..')
-execFileSync('npm', ['run', 'build', '-w', '@autodm/web'], { cwd: root, stdio: 'inherit', env: { ...process.env, VITE_API_URL: args.api } })
+execFileSync('npm', ['run', 'build', '-w', '@autodm/web'], { cwd: root, stdio: 'inherit', env: { ...process.env, ...buildEnv } })
 mkdirSync(resolve(root, 'dist'), { recursive: true })
 const zip = resolve(root, 'dist/hostinger-site.zip')
 rmSync(zip, { force: true })

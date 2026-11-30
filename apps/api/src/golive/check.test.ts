@@ -35,6 +35,12 @@ describe('go-live checks', () => {
     expect(results.find((r) => r.name === 'Instagram can verify the webhook')).toMatchObject({ ok: false })
   })
 
+  it('flags the placeholder contact email on the legal pages (go-live final review I5)', async () => {
+    const withDefault = fakeFetch({ [`GET ${APP}/privacy`]: new Response('<a href="mailto:privacy@autodm.app">privacy@autodm.app</a>', { status: 200 }) })
+    const results = await runChecks({ api: API, app: APP, verifyToken: 'tok', fetchImpl: withDefault })
+    expect(results.find((r) => r.name === 'Privacy page')).toMatchObject({ ok: false, detail: expect.stringMatching(/contact email/) })
+  })
+
   it('reports an unreachable API instead of crashing', async () => {
     const failing = (async () => Promise.reject(new Error('ENOTFOUND'))) as typeof fetch
     const results = await runChecks({ api: API, app: APP, verifyToken: 'tok', fetchImpl: failing })

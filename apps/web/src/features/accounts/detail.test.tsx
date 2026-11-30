@@ -123,6 +123,19 @@ describe('AccountDetail', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('https://api.test/v1/w/maya/accounts/a1/resubscribe', expect.objectContaining({ method: 'POST' })))
   })
 
+  it('offers Try again when AutoDM never managed to ask Instagram for comments (go-live final review M4)', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({
+        ...detail,
+        practice: false,
+        account: { ...detail.account, provider: 'instagram' },
+        health: { receiving: 'not_yet', signup: 'unknown', problem: null, lastCommentAt: null, accessExpiresAt: null },
+      }),
+    )
+    await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+    expect(await screen.findByRole('button', { name: en.accountDetail.health.retry })).toBeVisible()
+  })
+
   it('shows the platform name instead of a fixed label', async () => {
     await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
     expect(await screen.findByText(en.accountDetail.platform.mock)).toBeVisible()

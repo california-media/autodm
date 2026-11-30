@@ -64,8 +64,16 @@ export function AccountHealth({
                 <ul className="grid list-disc gap-1 ps-5 text-sm text-muted-foreground">
                   <li>{t('accountDetail.health.notYet.checks.live')}</li>
                   <li>{t('accountDetail.health.notYet.checks.field')}</li>
+                  <li>{t('accountDetail.health.notYet.checks.public')}</li>
                   <li>{t('accountDetail.health.notYet.checks.tester')}</li>
                 </ul>
+                {/* AutoDM never managed to ask Instagram for comments: let the owner ask again. */}
+                {canManage && health.signup === 'unknown' ? (
+                  <Button variant="outline" size="sm" className="justify-self-start" disabled={retry.isPending} onClick={() => retry.mutate()}>
+                    <RefreshCw aria-hidden />
+                    {t('accountDetail.health.retry')}
+                  </Button>
+                ) : null}
               </>
             )}
           </div>

@@ -54,13 +54,14 @@ export async function setupConnectedAccount(deps: SetupDeps, orgId: ObjectId, ac
   await syncPosts(deps, scope, account._id)
 }
 
-/** Daily: retry the event sign-up for connected accounts whose earlier attempt failed. */
+/** Daily: retry the event sign-up for connected accounts whose earlier attempt failed or never ran. */
 export async function resubscribeMissingWebhooks(deps: SetupDeps): Promise<{ subscribed: number; failed: number }> {
   const db = await deps.data.db()
   // Maintenance scan across workspaces: ids only; each account is then read through its workspace scope.
   const due = await db
     .collection<{ _id: ObjectId; orgId: ObjectId }>('social_accounts')
-    .find({ status: 'active', webhookSubscribed: false }, { projection: { _id: 1, orgId: 1 } })
+    // false = refused earlier; missing = the sign-up job never finished (e.g. it couldn't be queued).
+    .find({ status: 'active', webhookSubscribed: { $ne: true } }, { projection: { _id: 1, orgId: 1 } })
     .toArray()
   const result = { subscribed: 0, failed: 0 }
   for (const ref of due) {

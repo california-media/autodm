@@ -35,7 +35,8 @@ const accounts = async (cookie: string, slug: string) =>
   accountListSchema.parse(await (await h.request(`/v1/w/${slug}/accounts`, { cookie })).json()).accounts
 
 beforeAll(async () => {
-  h = await createHarness()
+  // The one-trial-per-account rule applies only once billing exists.
+  h = await createHarness({ BILLING_ENABLED: 'true' })
   db = await h.data.db()
   ana = await h.signUpVerified('Ana', 'ana@x.test')
   bob = await h.signUpVerified('Bob', 'bob@x.test')
@@ -152,5 +153,18 @@ describe('permissions and catalog', () => {
   it('sends signed-out visitors of the callback to sign in', async () => {
     const res = await h.request('/v1/oauth/mock/callback?code=mock_x.y.z&state=abc', { redirect: 'manual' })
     expect(res.headers.get('location')).toBe(`${APP_ORIGIN}/sign-in`)
+  })
+})
+
+describe('without billing (go-live final review I1)', () => {
+  it('lets an account move to another workspace without a trial check', async () => {
+    h = await createHarness()
+    const owner = await h.signUpVerified('Owner', 'owner@x.test')
+    const first = (await h.createWorkspace(owner, 'First Shop')).slug
+    const second = (await h.createWorkspace(owner, 'Second Shop')).slug
+    expect(await connect(owner, first, 'moving.account')).toBe(`${APP_ORIGIN}/w/${first}/accounts?connect=connected`)
+    const [acct] = await accounts(owner, first)
+    expect((await h.request(`/v1/w/${first}/accounts/${acct?.id}`, { method: 'DELETE', cookie: owner })).status).toBe(204)
+    expect(await connect(owner, second, 'moving.account')).toBe(`${APP_ORIGIN}/w/${second}/accounts?connect=connected`)
   })
 })

@@ -63,4 +63,11 @@ describe('account setup (final review #3)', () => {
     expect(result.subscribed).toBeGreaterThanOrEqual(1)
     expect((await db.collection('social_accounts').findOne({ _id: a.id }))?.webhookSubscribed).toBe(true)
   })
+
+  it('also signs up accounts whose sign-up never ran (go-live final review M4)', async () => {
+    const a = await seed('never.ran')
+    expect((await db.collection('social_accounts').findOne({ _id: a.id }))?.webhookSubscribed).toBeUndefined()
+    await resubscribeMissingWebhooks({ data, env, keyring, logger })
+    expect((await db.collection('social_accounts').findOne({ _id: a.id }))?.webhookSubscribed).toBe(true)
+  })
 })

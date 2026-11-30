@@ -1,3 +1,5 @@
+const PLACEHOLDER_CONTACT = 'privacy@autodm.app'
+
 export interface CheckResult {
   name: string
   ok: boolean
@@ -24,7 +26,12 @@ export async function runChecks(opts: { api: string; app: string; verifyToken: s
   const page = (name: string, path: string) =>
     attempt(name, async () => {
       const res = await f(`${app}${path}`)
-      return { ok: res.ok, detail: `${app}${path} → ${res.status}` }
+      if (!res.ok) return { ok: false, detail: `${app}${path} → ${res.status}` }
+      // Meta's reviewers and people asking for deletion write to this address: it must be yours.
+      if ((await res.text()).includes(PLACEHOLDER_CONTACT)) {
+        return { ok: false, detail: `${path} shows the placeholder contact email ${PLACEHOLDER_CONTACT}: rebuild with golive:site --contact <your email>` }
+      }
+      return { ok: true, detail: `${app}${path} → ${res.status}` }
     })
 
   return Promise.all([

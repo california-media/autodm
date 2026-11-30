@@ -5,12 +5,23 @@
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { SSMClient } from '@aws-sdk/client-ssm'
-import { applyParams, deployCommand, maskValue, parseDotenv, validateGoLive } from './params.ts'
+import { applyParams, deployCommand, maskValue, nextSteps, parseDotenv, parseStage, validateGoLive } from './params.ts'
 
 const { values: args } = parseArgs({
-  options: { stage: { type: 'string', default: 'prod' }, file: { type: 'string', default: '.env.production' }, apply: { type: 'boolean', default: false } },
+  options: {
+    stage: { type: 'string', default: 'prod' },
+    file: { type: 'string', default: '.env.production' },
+    apply: { type: 'boolean', default: false },
+    'replace-secrets': { type: 'boolean', default: false },
+  },
 })
-const stage = args.stage === 'dev' ? 'dev' : 'prod'
+let stage: 'dev' | 'prod'
+try {
+  stage = parseStage(args.stage)
+} catch (err) {
+  console.error(`✗ ${(err as Error).message}`)
+  process.exit(2)
+}
 const values = parseDotenv(readFileSync(args.file, 'utf8'))
 const { errors, params } = validateGoLive(values, stage)
 
@@ -23,10 +34,17 @@ console.log(`✓ ${args.file} is ready for ${stage}. SSM parameters:`)
 for (const p of params) console.log(`  ${p.name} = ${maskValue(p.name, p.value)} (${p.secure ? 'SecureString' : 'String'})`)
 
 if (args.apply) {
-  await applyParams(new SSMClient({}), params)
+  try {
+    await applyParams(new SSMClient({}), params, { replaceSecrets: args['replace-secrets'] })
+  } catch (err) {
+    console.error(`✗ Nothing was written. ${(err as Error).message}`)
+    process.exit(1)
+  }
   console.log(`✓ Wrote ${params.length} parameters.`)
 } else {
   console.log('\nDry run. Add --apply to write them to SSM.')
 }
 console.log('\nThen deploy (set ORIGIN_VERIFY_SECRET in your shell first):\n')
 console.log(deployCommand(values, stage))
+console.log('\nAfter deploying:')
+nextSteps(stage, args.file).forEach((step, i) => console.log(`  ${i + 1}. ${step}`))

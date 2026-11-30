@@ -1,4 +1,4 @@
-import { PutParameterCommand } from '@aws-sdk/client-ssm'
+import { GetParameterCommand, PutParameterCommand } from '@aws-sdk/client-ssm'
 import { envSchema } from '@autodm/core/env'
 
 /** Values the Lambdas read from SSM at cold start (everything secret, plus the database). */
@@ -85,10 +85,60 @@ export function validateGoLive(values: Record<string, string>, stage: 'dev' | 'p
   return { errors: [...new Set(errors)], params }
 }
 
-export async function applyParams(client: { send(command: PutParameterCommand): Promise<unknown> }, params: SsmParam[]): Promise<void> {
+export function parseStage(value: string | undefined): 'dev' | 'prod' {
+  if (value === 'dev' || value === 'prod') return value
+  throw new Error(`--stage must be dev or prod (got "${value ?? ''}")`)
+}
+
+type SsmClient = { send(command: GetParameterCommand | PutParameterCommand): Promise<unknown> }
+
+async function currentValue(client: SsmClient, name: string): Promise<string | null> {
+  try {
+    const res = (await client.send(new GetParameterCommand({ Name: name, WithDecryption: true }))) as { Parameter?: { Value?: string } }
+    return res.Parameter?.Value ?? null
+  } catch (err) {
+    if ((err as { name?: string }).name === 'ParameterNotFound') return null
+    throw err
+  }
+}
+
+/**
+ * Secrets whose replacement breaks a running system: new encryption keys make every stored
+ * Instagram access unreadable (all accounts must reconnect); a new sign-in secret signs everyone out.
+ */
+async function guardReplacement(client: SsmClient, p: SsmParam, opts: { replaceSecrets?: boolean }): Promise<void> {
+  const key = p.name.split('/').pop()
+  if (key !== 'TOKEN_ENCRYPTION_KEYS' && key !== 'BETTER_AUTH_SECRET') return
+  const existing = await currentValue(client, p.name)
+  if (existing === null || existing === p.value || opts.replaceSecrets) return
+  if (key === 'TOKEN_ENCRYPTION_KEYS') {
+    const next = new Set(p.value.split(',').map((e) => e.trim()))
+    const kept = existing.split(',').every((e) => next.has(e.trim()))
+    if (kept) return
+    throw new Error(
+      'TOKEN_ENCRYPTION_KEYS would drop the key production uses: every connected account would have to reconnect. ' +
+        'To rotate, put the new key first and keep the old one after it (k2:…,k1:…). To replace anyway, pass --replace-secrets.',
+    )
+  }
+  throw new Error('BETTER_AUTH_SECRET differs from production: replacing it signs everyone out. Pass --replace-secrets if that is intended.')
+}
+
+export async function applyParams(client: SsmClient, params: SsmParam[], opts: { replaceSecrets?: boolean } = {}): Promise<void> {
+  // Check every guarded secret before writing anything, so a refusal leaves production untouched.
+  for (const p of params) await guardReplacement(client, p, opts)
   for (const p of params) {
     await client.send(new PutParameterCommand({ Name: p.name, Value: p.value, Type: p.secure ? 'SecureString' : 'String', Overwrite: true }))
   }
+}
+
+/** What to do after `cdk deploy`, in order. */
+export function nextSteps(stage: 'dev' | 'prod', file: string): string[] {
+  return [
+    'Point DNS: add a CNAME record for api.<domain> to the ApiDistributionDomain the deploy printed (not a Hostinger subdomain).',
+    `Create the database indexes (they stop duplicate replies and expire old data): npm run golive:indexes -- --stage ${stage} --file ${file}`,
+    'Build and upload the website: npm run golive:site -- --api https://api.<domain> --contact <your email>',
+    'Check everything: npm run golive:check -- --api https://api.<domain> --app https://app.<domain> --file ' + file,
+  ]
 }
 
 /** Single-quote a value for the shell only when it needs it. */

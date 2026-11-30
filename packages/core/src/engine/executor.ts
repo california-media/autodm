@@ -20,10 +20,12 @@ import { MAX_DELAY_SEC } from '../queue/types.ts'
 const LEASE_MS = 60_000
 
 /** Platform refusals that skip one step (with this policy reason) instead of failing the run. */
-const SKIP_REASONS: Record<string, string> = {
-  outside_window: 'outside_messaging_window',
-  already_replied: 'already_replied_privately',
-  user_unavailable: 'user_unavailable',
+function skipReason(providerCode: string, kind: SendKind): string | null {
+  if (providerCode === 'user_unavailable') return 'user_unavailable'
+  // A private reply's window is the comment's 7 days; a message's is the person's last 24 hours.
+  if (providerCode === 'outside_window') return kind === 'private_reply' ? 'comment_too_old' : 'outside_messaging_window'
+  if (providerCode === 'already_replied' && kind === 'private_reply') return 'already_replied_privately'
+  return null
 }
 
 type Contact = ContactDoc & { optedOut?: boolean }
@@ -297,7 +299,7 @@ async function sendStep(
   } catch (err) {
     if (!(err instanceof ProviderError) || err.retryable) throw err // the queue retries with backoff
     // Refusals that mean "not for this person, right now": skip the step and carry on.
-    const skip = SKIP_REASONS[err.providerCode]
+    const skip = skipReason(err.providerCode, kind)
     if (skip) {
       await record('skipped_policy', { reason: skip })
       return { kind: 'next', next, log: { status: 'skipped_policy', reason: skip, text } }

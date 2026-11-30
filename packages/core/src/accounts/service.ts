@@ -59,7 +59,14 @@ const inUse = () =>
  */
 export async function completeConnect(
   deps: AccountsDeps,
-  opts: { orgId: ObjectId; userId: string; provider: ProviderId; identity: ConnectedIdentity },
+  opts: {
+    orgId: ObjectId
+    userId: string
+    provider: ProviderId
+    identity: ConnectedIdentity
+    /** One free trial per social account; only meaningful once billing exists. */
+    enforceTrial?: boolean
+  },
 ): Promise<{ accountId: string; reconnected: boolean }> {
   const { orgId, userId, provider, identity } = opts
   const scope = deps.data.forOrg(orgId)
@@ -93,7 +100,7 @@ export async function completeConnect(
 
   const claims = deps.data.system<TrialClaimDoc>('trial_claims')
   const claim = await claims.findOne({ provider, providerAccountId: identity.providerAccountId })
-  if (claim && !claim.orgId.equals(orgId)) {
+  if (opts.enforceTrial !== false && claim && !claim.orgId.equals(orgId)) {
     throw new AppError('This account already used its free trial', { code: 'trial_already_used', httpStatus: 409 })
   }
 

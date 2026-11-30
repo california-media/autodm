@@ -1,6 +1,8 @@
 # Going live on Instagram: step-by-step for the owner
 
-This guide gets AutoDM answering comments on your real Instagram. It is written for you, the owner, not a developer. Wherever it says "send to your developer", that means me, through a safe channel (a password manager share, never plain email or chat).
+This guide gets AutoDM answering comments on your real Instagram. It is written for you, the owner, not a developer.
+
+**Secrets** are passwords, app secrets and connection strings. The safest way to hand them over is to type them yourself into the settings file `.env.production` on your developer's computer, or into AWS Parameter Store, or to share them through a password manager. Avoid pasting them into chat or email.
 
 Meta changes its menus from time to time. If a button name below doesn't match exactly, look for the closest one, or send a screenshot.
 
@@ -12,6 +14,8 @@ There are two stages:
 | **2. Everyone** | Anyone who comments | Yes: **Business Verification** and **App Review** (Meta's timeline, usually days to weeks) |
 
 Start Business Verification (stage 2, step 1) on day one. It runs in the background while you do stage 1.
+
+> **One open question.** Meta's documents don't say clearly whether an app that Meta hasn't approved yet receives comment notifications, even from testers. Step 6 answers it within minutes. If comments don't arrive, your developer can add a backup that looks for new comments every minute, or you go straight to stage 2.
 
 ---
 
@@ -48,18 +52,20 @@ Create these and send your developer what's listed:
 
 | Create | Where | Send to your developer |
 |---|---|---|
-| **AWS account** | aws.amazon.com. Turn on a **budget alert** (Billing → Budgets, for example $10). | An access key for deployment (your developer will tell you which permissions) |
+| **AWS account** | aws.amazon.com. Turn on a **budget alert** (Billing → Budgets, for example $10). Ask AWS to raise the **Lambda concurrency** limit (Service Quotas → Lambda → Concurrent executions), because new accounts start very low. | Access for deployment through a separate **IAM user** with only the permissions your developer lists. Never share your main (root) login or its keys. |
 | **MongoDB Atlas**, free cluster | mongodb.com/atlas. Choose the region your developer suggests. | The connection string (`mongodb+srv://…`) |
-| **Two subdomains** on your Hostinger domain | hPanel → Domains → Subdomains: `app.yourdomain.com` and `api.yourdomain.com` | Hostinger File Manager or SFTP access, and DNS access |
+| **One subdomain** on your Hostinger domain | hPanel → Domains → Subdomains: `app.yourdomain.com` only. Don't create `api` as a Hostinger subdomain: it becomes a DNS record pointing to AWS, which your developer gives you after deploying. | Hostinger File Manager or SFTP access, and DNS access |
 | **A mailbox** for sign-up emails | hPanel → Emails: for example `no-reply@yourdomain.com` | The mailbox password |
 
 Your developer then:
 1. fills in the settings file;
 2. checks it with `npm run golive:params`;
-3. puts the secrets in AWS (`--apply`);
+3. puts the secrets in AWS (`--apply`), which refuses to overwrite production keys by accident;
 4. deploys;
-5. uploads the website (`npm run golive:site`);
-6. runs `npm run golive:check`, which must be all ✓ before you go on.
+5. adds the `api` DNS record;
+6. creates the database indexes (`npm run golive:indexes`);
+7. uploads the website with your contact email (`npm run golive:site`);
+8. runs `npm run golive:check`, which must be all ✓ before you go on.
 
 ### 5. Connect Meta to AutoDM (10 minutes, together with your developer)
 
@@ -79,12 +85,12 @@ In the Meta app, **Instagram** → **API setup with Instagram login**:
 - Deauthorize callback URL (under Instagram login settings): `https://api.yourdomain.com/meta/deauthorize`
 - App icon (1024×1024) and category ("Business and pages" or similar)
 
-Then switch the app from **Development** to **Live** (the toggle at the top of the dashboard). Meta only sends comment notifications to Live apps. Going Live does **not** need App Review.
+Then switch the app from **Development** to **Live** (a toggle at the top of the dashboard, or a **Publish** button in newer dashboards). Meta only sends comment notifications to Live apps. Going Live doesn't need App Review (see the open question at the top).
 
 ### 6. Try it (10 minutes)
 
 1. Open `https://app.yourdomain.com`, create your account and workspace, then **Connected accounts** → **Add account** → **Instagram**, and allow everything Instagram asks.
-2. Open the account. The **Comments** card says "No comments received yet".
+2. Open the account. The card at the top says "No comments received yet".
 3. **Automations** → **New automation**. Keep PRICE as the word, write your reply and message, then **Create and turn on**.
 4. From your **second account** (a tester), comment `PRICE` on one of your Reels.
 5. Within seconds you should see:
@@ -99,7 +105,7 @@ The account page and the run log say what went wrong in plain words. The common 
 
 | AutoDM says | What to do |
 |---|---|
-| "No comments received yet" (after a tester commented) | Check the app is **Live**; the webhook fields **comments** and **messages** are switched on; the commenter is an accepted **tester**; your account is **public**. |
+| "No comments received yet" (after a tester commented) | Check that the app is **Live**; the webhook fields **comments** and **messages** are switched on; the commenter is an accepted **tester**; your account is **public**. If all are fine, click **Try again** if it's shown, then tell your developer (see the open question at the top). |
 | "Meta hasn't approved messaging for everyone yet…" | Expected in stage 1 for people who aren't testers. Fixed by stage 2. |
 | "Instagram no longer accepts AutoDM's access" | Connected accounts → **Reconnect**. |
 | "Instagram didn't accept AutoDM's request to receive comments" | Click **Try again** on the account page. If it repeats, send your developer the code shown. |

@@ -11,9 +11,12 @@ Both must sit under the **same registrable domain** so the login cookie (`Domain
 
 For the owner's step-by-step version, see [go-live-guide.md](go-live-guide.md). The helpers below shorten this runbook:
 
-- `npm run golive:params -- --stage prod --file .env.production [--apply]` validates the settings exactly as the Lambdas will (template: `.env.production.example`), writes the SSM parameters, and prints the `cdk deploy` command;
-- `npm run golive:site -- --api https://api.<domain>` builds and zips the website for Hostinger;
-- `npm run golive:check -- --api … --app … --token …` runs the post-deploy checks.
+- `npm run golive:params -- --stage prod --file .env.production [--apply] [--replace-secrets]` checks the settings with the same rules the Lambdas use (template: `.env.production.example`), writes the SSM parameters, and prints the `cdk deploy` command and the next steps.
+  - It refuses to replace production `TOKEN_ENCRYPTION_KEYS` or `BETTER_AUTH_SECRET` unless the old key is kept, or `--replace-secrets` is passed.
+  - Values the stack doesn't pass, such as `SMTP_PORT` and `BILLING_ENABLED`, are checked but not deployed.
+- `npm run golive:indexes -- --stage prod --file .env.production` creates the database indexes. Run it on every deploy: they stop duplicate replies and expire old data.
+- `npm run golive:site -- --api https://api.<domain> --contact <email>` builds and zips the website for Hostinger, with your contact email on the legal pages.
+- `npm run golive:check -- --api … --app … --file .env.production` runs the post-deploy checks. It reads the verify token from the file.
 
 ## One-time setup
 

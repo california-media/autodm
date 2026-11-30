@@ -384,6 +384,20 @@ describe('automation engine', () => {
       expect(run?.log.find((l) => l.kind === 'private_reply')).toMatchObject({ status: 'skipped_policy', reason: 'already_replied_privately' })
     })
 
+    it('only treats "already replied" as done for private replies (go-live final review M2)', async () => {
+      await automation({ dm: { ...sampleForm().dm, enabled: false } })
+      refusing('sendPublicCommentReply', 'already_replied')
+      await comment('pub.only', 'PRICE')
+      expect((await runs())[0]).toMatchObject({ status: 'failed', error: 'already_replied' })
+    })
+
+    it('explains a refused private reply outside its window as a comment that is too old (go-live final review M2)', async () => {
+      await automation()
+      refusing('sendPrivateReply', 'outside_window')
+      await comment('old.window', 'PRICE')
+      expect((await runs())[0]?.log.find((l) => l.kind === 'private_reply')).toMatchObject({ status: 'skipped_policy', reason: 'comment_too_old' })
+    })
+
     it('skips people Instagram says cannot receive messages', async () => {
       await automation(gate())
       await comment('jane_follower', 'PRICE')

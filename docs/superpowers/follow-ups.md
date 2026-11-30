@@ -126,6 +126,8 @@ Each line is the decision, the reason, and what it costs if wrong.
 - `/privacy` must name Instagram and list the Instagram data stored (profile, posts, comments, messages sent), why, and for how long.
 - Automate the 12-month retention `/privacy` promises: a daily job deleting older comments, contacts and outbox items.
 - Live-test checks:
+  - which error a non-tester's private reply really returns (`not_approved`, or "can't receive messages");
+  - that data-deletion and deauthorize requests verify with the Instagram app secret;
   - quick-reply buttons in private replies;
   - commenter id equal to messaging id;
   - which id the deauthorize callback carries;
@@ -133,3 +135,60 @@ Each line is the decision, the reason, and what it costs if wrong.
   - whether comment webhooks arrive for testers on a Live app with Standard Access.
 
   Fallback if they don't arrive: comment polling.
+
+## Go live on Instagram: final review, 2026-11-30
+
+### Fixed (each with a test that failed first)
+
+- **I1:** with billing off, connecting an account isn't limited to one trial per account.
+- **I3:** after deploying, the steps now include `golive:indexes` and the api CNAME record.
+- **I4:**
+  - `--stage` accepts only `dev` or `prod`;
+  - `--apply` refuses to replace production encryption keys (unless the old key is kept) or the sign-in secret, unless `--replace-secrets` is passed;
+  - nothing is written if any check refuses.
+- **I5:**
+  - `golive:site` requires `--contact`;
+  - `golive:check` fails on the placeholder contact email;
+  - `golive:check` reads the verify token from the settings file (it no longer goes into shell history).
+- **M1 (re-graded):** Instagram's busy-traffic codes 80002, 80006 and 1200 are retried, not failed.
+- **M2 (re-graded):** documented codes are checked before the "already replied" text match, and "already replied" counts as done only for private replies. A private reply refused for its window says "the comment is older than 7 days".
+- **M4 (re-graded):** accounts whose comment sign-up never ran get a "Try again" button and are picked up by the daily retry. The card also asks "is your account public?".
+
+### Doc fixes
+
+- **I2:** the reviewer instructions now use a separate tester Instagram account and say honestly that only testers receive DMs before approval.
+- **I6:** the App Review text no longer claims a "stop" opt-out.
+- **M9:**
+  - the guide no longer says to create `api` as a Hostinger subdomain;
+  - AWS access goes through an IAM user, never root;
+  - the Lambda concurrency request is included;
+  - the guide states the open question about comment webhooks.
+- **M11:** wording fixed.
+- **M3:** the runbook no longer claims "exactly as the Lambdas will".
+
+### Rulings
+
+Each line is the decision, the reason, and what it costs if wrong.
+
+- **Manual `cdk deploy` with an IAM user instead of the spec's GitHub Actions OIDC:** the owner has no repository host yet. Revisit when the code moves to GitHub. If wrong: long-lived deploy keys exist until then.
+- **"Stop" opt-out handling for DMs:** Phase 5 (parked). The App Review text no longer claims it.
+
+### Deferred minors
+
+- **Health card:**
+  - a comment more than 30 days old shows "No comments received yet";
+  - the "access lasts until" line also shows for expired accounts;
+  - a failed retry gives no feedback;
+  - the `not_approved` copy says "messaging" even for public replies.
+- **Errors:** `resubscribeAccount` doesn't log non-provider errors.
+- **Performance:** the account page sorts comments by `receivedAt`, which has no index.
+- **Tests:**
+  - no "member gets 403" test for resubscribe;
+  - the error fixtures are made up, not recorded from Meta.
+- **Legal copy:** the landing page and Terms still describe trial expiry while billing is off.
+- **Already-replied stop:** a gated private reply that hits "already replied" stops the run, so the commenter's tap is ignored (rare: needs a crash between send and record).
+- **Params checker gaps:**
+  - it doesn't require `MAIL_FROM`;
+  - it accepts a certificate outside us-east-1;
+  - inline `# comments` stay inside values;
+  - `META_GRAPH_VERSION` on the deploy line isn't read by the stack.

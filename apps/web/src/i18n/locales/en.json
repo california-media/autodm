@@ -451,7 +451,8 @@
         "checks": {
           "live": "Your Meta app is switched to Live in the Meta developer dashboard.",
           "field": "In the app's webhook settings, the comments and messages fields are ticked.",
-          "tester": "Until Meta approves your app, the comment must come from an Instagram account added to the app as a tester."
+          "tester": "Until Meta approves your app, the comment must come from an Instagram account added to the app as a tester.",
+          "public": "Your Instagram account is public."
         }
       },
       "problem": "Comments aren't reaching AutoDM",

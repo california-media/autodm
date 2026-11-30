@@ -75,7 +75,7 @@ export function accountRoutes(deps: AppDeps) {
         const identity = await provider.exchangeCode({ code: c.req.query('code') ?? '', redirectUri: callbackUrl(state.provider) })
         const { accountId } = await completeConnect(
           { data: deps.data, keyring, logger: c.get('logger') },
-          { orgId: org._id, userId: session.user.id, provider: state.provider, identity },
+          { orgId: org._id, userId: session.user.id, provider: state.provider, identity, enforceTrial: deps.env.BILLING_ENABLED },
         )
         await deps.queue
           .enqueue({ type: 'account.setup', payload: { orgId: org._id.toHexString(), accountId } })
