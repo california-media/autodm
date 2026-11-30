@@ -54,7 +54,7 @@ export type AutomationDetail = z.infer<typeof automationDetailSchema>
 
 export const automationCreatedSchema = z.object({ id: z.string() })
 
-export const RUN_STATUSES = ['running', 'waiting', 'completed', 'failed', 'skipped'] as const
+export const RUN_STATUSES = ['running', 'waiting', 'completed', 'failed', 'skipped', 'cancelled'] as const
 export const RUN_LOG_STATUSES = ['sent', 'skipped_policy', 'failed', 'waiting', 'tapped', 'done'] as const
 
 export const runLogEntrySchema = z.object({

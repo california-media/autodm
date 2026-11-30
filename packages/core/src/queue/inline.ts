@@ -16,7 +16,7 @@ export class InlineQueue implements JobQueue {
     const delayMs = (options.delaySec ?? 0) * 1000
     const run = new Promise<void>((resolve) => {
       setTimeout(() => {
-        dispatchJob(job, this.getHandlers(), { logger: this.opts.logger, attempt: 1 })
+        dispatchJob(job, this.getHandlers(), { logger: this.opts.logger, attempt: 1, finalAttempt: true })
           .catch((err: unknown) => this.opts.logger.error({ err, jobType: job.type }, 'inline job failed'))
           .finally(resolve)
       }, delayMs)

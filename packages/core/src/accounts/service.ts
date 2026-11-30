@@ -117,6 +117,7 @@ export async function completeConnect(
     { $setOnInsert: { orgId, claimedAt: now } },
     { upsert: true },
   )
+  await relinkAutomations(scope, provider, identity.providerAccountId, accountId)
   await audit(scope, userId, accountId, identity, provider, false)
   return { accountId: accountId.toHexString(), reconnected: false }
 }
@@ -186,4 +187,15 @@ export async function disconnectAccount(
     target: { type: 'social_account', id },
     meta: { username: doc.username, provider: doc.provider, ...(reason ? { reason } : {}) },
   })
+}
+
+/**
+ * Reconnecting an account creates a new account record. Automations made for it in this workspace
+ * point at it again, so they keep working (their draft, live trigger and editor selection).
+ */
+async function relinkAutomations(scope: TenantScope, provider: ProviderId, providerAccountId: string, accountId: ObjectId): Promise<void> {
+  const automations = scope.collection<TenantDoc & { accountId: ObjectId; trigger: { accountId: ObjectId } | null }>('automations')
+  const ref = { 'accountRef.provider': provider, 'accountRef.providerAccountId': providerAccountId }
+  await automations.updateMany(ref, { $set: { accountId, 'form.accountId': accountId.toHexString() } })
+  await automations.updateMany({ ...ref, trigger: { $ne: null } }, { $set: { 'trigger.accountId': accountId } })
 }

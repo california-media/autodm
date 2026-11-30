@@ -73,9 +73,10 @@ export const INDEXES: IndexSpec[] = [
     tenant: true,
   },
   {
+    // Once per person per post; released (cooldownKey unset) when a run ends having sent nothing.
     collection: 'automation_runs',
-    key: { orgId: 1, automationId: 1, contactId: 1, postId: 1 },
-    options: { name: 'once_per_person_per_post', unique: true },
+    key: { orgId: 1, automationId: 1, cooldownKey: 1 },
+    options: { name: 'cooldown_per_person_post', unique: true, partialFilterExpression: { cooldownKey: { $exists: true } } },
     tenant: true,
   },
   { collection: 'automation_runs', key: { orgId: 1, contactId: 1, status: 1, updatedAt: -1 }, options: { name: 'waiting_by_contact' }, tenant: true },
@@ -107,8 +108,17 @@ export function assertTenantIndexes(specs: IndexSpec[]): void {
 }
 
 /** Creates every registered index. Safe to run on every deploy. Returns the index names. */
+/** Indexes replaced by newer ones; dropped on deploy so they stop enforcing old rules. */
+export const RETIRED_INDEXES: { collection: string; name: string }[] = [{ collection: 'automation_runs', name: 'once_per_person_per_post' }]
+
 export async function ensureIndexes(db: Db, specs: IndexSpec[] = INDEXES): Promise<string[]> {
   assertTenantIndexes(specs)
+  for (const retired of RETIRED_INDEXES) {
+    await db
+      .collection(retired.collection)
+      .dropIndex(retired.name)
+      .catch(() => undefined) // already gone, or the collection doesn't exist yet
+  }
   const names: string[] = []
   for (const spec of specs) {
     names.push(await db.collection(spec.collection).createIndex(spec.key, spec.options ?? {}))

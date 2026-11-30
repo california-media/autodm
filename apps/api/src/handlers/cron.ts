@@ -1,5 +1,6 @@
 import { SSMClient } from '@aws-sdk/client-ssm'
 import { refreshExpiringTokens, resubscribeMissingWebhooks } from '@autodm/core/accounts'
+import { expireWaitingRuns } from '@autodm/core/engine'
 import { createDataAccess } from '@autodm/core/data'
 import { getDb } from '@autodm/core/db'
 import { createLogger } from '@autodm/core/log'
@@ -17,11 +18,14 @@ const getDeps = memoizeAsync(async () => {
 export const handler = async (): Promise<{
   tokens: { refreshed: number; expired: number; skipped: number }
   webhooks: { subscribed: number; failed: number }
+  runs: { expired: number }
 }> => {
   const deps = await getDeps()
   const tokens = await refreshExpiringTokens(deps)
   deps.logger.info(tokens, 'daily token renewal finished')
   const webhooks = await resubscribeMissingWebhooks(deps)
   deps.logger.info(webhooks, 'daily event sign-up retry finished')
-  return { tokens, webhooks }
+  const runs = await expireWaitingRuns(deps.data)
+  deps.logger.info(runs, 'expired runs that waited too long for a tap')
+  return { tokens, webhooks, runs }
 }

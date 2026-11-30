@@ -504,7 +504,8 @@
         "anyPost": "Any post or Reel",
         "pickPosts": "Only these posts",
         "pickHint": "Choose up to 20. Posts you publish later aren't included.",
-        "noPosts": "No posts loaded for this account yet."
+        "noPosts": "No posts loaded for this account yet.",
+        "chooseAccount": "Choose an account"
       },
       "when": {
         "title": "When someone comments",
@@ -576,7 +577,8 @@
         "waiting": "Waiting for a tap",
         "completed": "Completed",
         "failed": "Failed",
-        "skipped": "Skipped"
+        "skipped": "Skipped",
+        "cancelled": "Stopped"
       },
       "steps": {
         "public_reply": {
@@ -601,7 +603,8 @@
           "done": "Finished"
         },
         "skipped": "Skipped: {{reason}}",
-        "failed": "Couldn't send: {{reason}}"
+        "failed": "Couldn't send: {{reason}}",
+        "stopped": "Stopped: {{reason}}"
       },
       "reasons": {
         "comment_too_old": "the comment is older than 7 days",
@@ -611,7 +614,11 @@
         "account_not_active": "the account needs reconnecting",
         "workspace_inactive": "the free trial has ended",
         "too_many_steps": "it went around too many times",
-        "other": "Instagram refused it ({{code}})"
+        "other": "Instagram refused it ({{code}})",
+        "gave_up": "Instagram kept failing, so AutoDM gave up",
+        "expired": "they didn't tap within 7 days",
+        "automation_deleted": "the automation was deleted",
+        "account_disconnected": "the account was disconnected"
       }
     },
     "preview": {

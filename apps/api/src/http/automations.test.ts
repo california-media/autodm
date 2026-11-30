@@ -121,6 +121,27 @@ describe('automations API', () => {
     expect((await h.request(`/v1/w/${slugB}/automations/${id}/runs`, { cookie: bob })).status).toBe(404)
   })
 
+  it('keeps automations working after the account is disconnected and connected again (final review I5)', async () => {
+    const res = await h.request(base(), { cookie: ana, body: sampleForm({ accountId, name: 'Relink', keywords: { ...sampleForm().keywords, include: ['RELINK'] } }) })
+    const id = automationCreatedSchema.parse(await res.json()).id
+    await h.request(`${base()}/${id}/activate`, { cookie: ana, method: 'POST' })
+    expect((await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana, method: 'DELETE' })).status).toBe(204)
+    const start = await h.request(`/v1/w/${slugA}/accounts/connect`, { cookie: ana, body: { provider: 'mock' } })
+    const state = new URL(connectStartResponseSchema.parse(await start.json()).url).searchParams.get('state')
+    await h.request(`/v1/oauth/mock/callback?code=mock_maya.bakes&state=${state}`, { cookie: ana, redirect: 'manual' })
+    await h.drain()
+    const list = (await (await h.request(`/v1/w/${slugA}/accounts`, { cookie: ana })).json()) as { accounts: { id: string }[] }
+    const newId = list.accounts[0]?.id ?? ''
+    expect(newId).not.toBe(accountId)
+    const detail = automationDetailSchema.parse(await (await h.request(`${base()}/${id}`, { cookie: ana })).json())
+    expect(detail.automation.form.accountId).toBe(newId)
+    await h.request(`/v1/w/${slugA}/practice/comments`, { cookie: ana, body: { accountId: newId, postId: 'mock_post_1', username: 'back.again', text: 'relink' } })
+    await h.drain()
+    const runs = automationRunListSchema.parse(await (await h.request(`${base()}/${id}/runs`, { cookie: ana })).json())
+    expect(runs.runs[0]?.status).toBe('completed')
+    accountId = newId
+  })
+
   it('is invisible to other workspaces', async () => {
     const id = await create('Private')
     expect((await h.request(`/v1/w/${slugB}/automations/${id}`, { cookie: bob })).status).toBe(404)

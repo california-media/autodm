@@ -35,6 +35,12 @@ describe('simple automation form', () => {
     expect(issues(sampleForm({ dm: { enabled: true, text: 'x', link: { label: 'Go', url: 'http://insecure.example' } } }))).toContain('dm.link.url')
   })
 
+  it('keeps the message and its link within Instagram’s 1000-character limit (final review M10)', () => {
+    const long = 'x'.repeat(990)
+    expect(issues(sampleForm({ dm: { enabled: true, text: long, link: { label: 'Prices', url: 'https://example.com/prices' } } }))).toContain('dm.text')
+    expect(issues(sampleForm({ dm: { enabled: true, text: long, link: null } }))).toEqual([])
+  })
+
   it('limits picked posts to 1–20', () => {
     expect(issues(sampleForm({ posts: { kind: 'selected', postIds: [] } }))).toContain('posts.postIds')
     expect(issues(sampleForm({ posts: { kind: 'selected', postIds: ['p1'] } }))).toEqual([])

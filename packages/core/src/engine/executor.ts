@@ -27,6 +27,8 @@ type Outcome =
   | { kind: 'next'; next: string | null; log?: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
   | { kind: 'wait'; log: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
   | { kind: 'end' }
+  /** The run can't usefully go on (e.g. the button message was refused): stop here. */
+  | { kind: 'stop'; log: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
   | { kind: 'fail'; reason: string; log?: Omit<RunLogEntry, 'at' | 'nodeId' | 'kind'> }
   | { kind: 'retry_later'; delaySec: number }
 
@@ -78,7 +80,7 @@ export async function executeRun(deps: EngineDeps, orgId: ObjectId, runId: Objec
     if (!run) return
     const ctx = await loadContext(deps, scope, run, now)
     if (typeof ctx === 'string') {
-      await finish(scope, run, 'failed', ctx)
+      await finish(scope, run, 'failed', ctx, { sentSomething: run.log.some((l) => l.status === 'sent') })
       return
     }
     let { cursor, steps } = run
@@ -87,8 +89,8 @@ export async function executeRun(deps: EngineDeps, orgId: ObjectId, runId: Objec
 
     for (;;) {
       const node = ctx.graph.nodes.find((n) => n.id === cursor)
-      if (!node) return await finish(scope, run, 'failed', 'missing_step')
-      if (steps >= MAX_RUN_STEPS) return await finish(scope, run, 'failed', 'too_many_steps')
+      if (!node) return await finish(scope, run, 'failed', 'missing_step', { sentSomething })
+      if (steps >= MAX_RUN_STEPS) return await finish(scope, run, 'failed', 'too_many_steps', { sentSomething })
       const attempt = run.visits[node.id] ?? 0
       const outcome = await runNode(ctx, node, attempt)
 
@@ -118,12 +120,16 @@ export async function executeRun(deps: EngineDeps, orgId: ObjectId, runId: Objec
       }
       if (outcome.kind === 'fail') {
         await runs.updateOne({ _id: run._id, lockToken }, advance)
-        return await finish(scope, run, 'failed', outcome.reason)
+        return await finish(scope, run, 'failed', outcome.reason, { sentSomething })
+      }
+      if (outcome.kind === 'stop') {
+        await runs.updateOne({ _id: run._id, lockToken }, advance)
+        return await finish(scope, run, sentSomething ? 'completed' : 'skipped', undefined, { sentSomething })
       }
       // `end`, or a node with nowhere to go: the run is over.
       const endEntry = outcome.kind === 'end' ? { $push: { log: { nodeId: node.id, kind: node.type, status: 'done' as const, at: now } } } : {}
       await runs.updateOne({ _id: run._id, lockToken }, { ...advance, ...endEntry })
-      return await finish(scope, run, !sentSomething && skippedSomething ? 'skipped' : 'completed')
+      return await finish(scope, run, !sentSomething && skippedSomething ? 'skipped' : 'completed', undefined, { sentSomething })
     }
   } finally {
     await runs.updateOne({ _id: runId, lockToken }, { $set: release })
@@ -151,11 +157,21 @@ async function loadContext(deps: EngineDeps, scope: TenantScope, run: RunDoc, no
   return { deps, scope, run, graph: version.graph, account, contact, comment, provider, providerCtx, workspaceActive, now }
 }
 
-async function finish(scope: TenantScope, run: RunDoc, status: Extract<RunStatus, 'completed' | 'failed' | 'skipped'>, error?: string) {
+async function finish(
+  scope: TenantScope,
+  run: Pick<RunDoc, '_id' | 'automationId'>,
+  status: Extract<RunStatus, 'completed' | 'failed' | 'skipped'>,
+  error: string | undefined,
+  opts: { sentSomething: boolean; extraFilter?: Record<string, unknown> },
+) {
   const now = new Date()
   const done = await runsOf(scope).updateOne(
-    { _id: run._id, status: 'running' },
-    { $set: { status, ...(error ? { error } : {}), lockedUntil: null, lockToken: null, updatedAt: now } },
+    { _id: run._id, status: 'running', ...opts.extraFilter },
+    {
+      $set: { status, ...(error ? { error } : {}), lockedUntil: null, lockToken: null, updatedAt: now },
+      // Nothing reached the person: let them trigger this automation on this post again later.
+      ...(opts.sentSomething ? {} : { $unset: { cooldownKey: '' } }),
+    },
   )
   if (done.modifiedCount === 1) {
     await scope.collection<AutomationDoc>('automations').updateOne({ _id: run.automationId }, { $inc: { [`stats.${status}`]: 1 } })
@@ -174,15 +190,15 @@ async function runNode(ctx: RunContext, node: GraphNode, attempt: number): Promi
       const text = pickVariant(node.config.variants, ctx.run.commentId)
       return sendStep(ctx, node, attempt, 'public_reply', { text }, next)
     }
-    case 'private_reply': {
-      const quickReplies = buttonFor(node.config.button?.title)
-      const message = { text: messageWithLink(node.config.text, node.config.link), ...(quickReplies ? { quickReplies } : {}) }
-      return sendStep(ctx, node, attempt, 'private_reply', message, next)
-    }
+    case 'private_reply':
     case 'send_message': {
       const quickReplies = buttonFor(node.config.button?.title)
       const message = { text: messageWithLink(node.config.text, node.config.link), ...(quickReplies ? { quickReplies } : {}) }
-      return sendStep(ctx, node, attempt, 'dm', message, next)
+      const out = await sendStep(ctx, node, attempt, node.type === 'private_reply' ? 'private_reply' : 'dm', message, next)
+      // A message with a button that never arrived: waiting for its tap would let any later
+      // message from this person resume the run. End it here instead.
+      if (quickReplies && out.kind === 'next' && out.log && out.log.status !== 'sent') return { kind: 'stop', log: out.log }
+      return out
     }
     case 'wait_for_tap':
       return { kind: 'wait', log: { status: 'waiting' } }
@@ -275,5 +291,28 @@ async function sendStep(
     if (!(err instanceof ProviderError) || err.retryable) throw err // the queue retries with backoff
     await record('failed', { reason: err.providerCode })
     return { kind: 'fail', reason: err.providerCode, log: { status: 'failed', reason: err.providerCode, text } }
+  }
+}
+
+/**
+ * The `run.step` job. On the queue's last attempt, a run whose step still fails is marked failed
+ * ("gave_up") so it never stays "Running" forever, unless another worker is actively holding it.
+ */
+export async function runStepJob(deps: EngineDeps, orgId: ObjectId, runId: ObjectId, opts: { finalAttempt: boolean }): Promise<void> {
+  try {
+    await executeRun(deps, orgId, runId)
+  } catch (err) {
+    if (opts.finalAttempt) {
+      const scope = deps.data.forOrg(orgId)
+      const run = await runsOf(scope).findOne({ _id: runId }, { projection: { automationId: 1, log: 1 } })
+      const now = deps.now?.() ?? new Date()
+      if (run) {
+        await finish(scope, run, 'failed', 'gave_up', {
+          sentSomething: run.log.some((l) => l.status === 'sent'),
+          extraFilter: { $or: [{ lockedUntil: null }, { lockedUntil: { $exists: false } }, { lockedUntil: { $lt: now } }] },
+        })
+      }
+    }
+    throw err
   }
 }

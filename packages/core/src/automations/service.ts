@@ -23,6 +23,8 @@ export interface LiveTrigger {
 
 export type AutomationDoc = TenantDoc & {
   accountId: ObjectId
+  /** Which social account, by platform id: lets a reconnected account (new _id) pick its automations up again. */
+  accountRef?: { provider: string; providerAccountId: string }
   name: string
   status: AutomationStatus
   /** The draft: what the editor shows. Goes live only through activateAutomation. */
@@ -93,6 +95,7 @@ export async function createAutomation(scope: TenantScope, userId: string, input
   const now = new Date()
   const doc = {
     accountId: account._id,
+    accountRef: { provider: account.provider, providerAccountId: account.providerAccountId },
     name: form.name,
     status: 'draft' as const,
     form,
@@ -114,7 +117,18 @@ export async function updateDraft(scope: TenantScope, id: string, input: SimpleA
   const doc = await load(scope, id)
   const form = parseForm(input)
   const account = await accountFor(scope, form.accountId)
-  await automationsOf(scope).updateOne({ _id: doc._id }, { $set: { form, name: form.name, accountId: account._id, updatedAt: new Date() } })
+  await automationsOf(scope).updateOne(
+    { _id: doc._id },
+    {
+      $set: {
+        form,
+        name: form.name,
+        accountId: account._id,
+        accountRef: { provider: account.provider, providerAccountId: account.providerAccountId },
+        updatedAt: new Date(),
+      },
+    },
+  )
 }
 
 const REQUIRED: { when: (f: SimpleAutomation) => boolean; needs: Capability[] }[] = [
@@ -181,7 +195,12 @@ export async function duplicateAutomation(scope: TenantScope, id: string, userId
 /** "Delete" in the UI: hidden everywhere and never matched again. Kept for run history. */
 export async function archiveAutomation(scope: TenantScope, id: string, userId: string): Promise<void> {
   const doc = await load(scope, id)
-  await automationsOf(scope).updateOne({ _id: doc._id }, { $set: { status: 'archived', updatedAt: new Date() } })
+  const now = new Date()
+  await automationsOf(scope).updateOne({ _id: doc._id }, { $set: { status: 'archived', updatedAt: now } })
+  // Deleting stops everything: runs still waiting for a tap end here.
+  await scope
+    .collection<TenantDoc & { automationId: ObjectId; status: string }>('automation_runs')
+    .updateMany({ automationId: doc._id, status: 'waiting' }, { $set: { status: 'cancelled', error: 'automation_deleted', updatedAt: now } })
   await audit(scope, userId, 'automation.archived', doc)
 }
 

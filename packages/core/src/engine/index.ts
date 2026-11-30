@@ -2,11 +2,11 @@ import type { ProcessResult } from '../events/process.ts'
 import { resumeRunsForInbound, startRunsForComment } from './runs.ts'
 import type { EngineDeps } from './types.ts'
 
-export { executeRun, pickVariant } from './executor.ts'
+export { executeRun, pickVariant, runStepJob } from './executor.ts'
 export { checkPolicy, POLICY_REASONS, workspaceCanSend } from './policy.ts'
 export type { PolicyReason, SendKind } from './policy.ts'
 export { HOURLY_LIMITS, hourlyLimitsFor, takeSlot } from './ratelimit.ts'
-export { resumeRunsForInbound, startRunsForComment } from './runs.ts'
+export { expireWaitingRuns, resumeRunsForInbound, startRunsForComment } from './runs.ts'
 export { RUN_STEP_JOB } from './types.ts'
 export type { EngineDeps, RunDoc, RunLogEntry, RunStatus, RunStepDoc } from './types.ts'
 

@@ -7,9 +7,9 @@ import { Badge } from '../../components/ui/badge.tsx'
 import { Skeleton } from '../../components/ui/skeleton.tsx'
 import { formatDateTime } from '../../lib/format.ts'
 import { automationRunsQuery } from './queries.ts'
-import { runHeadline, stepSentence } from './sentences.ts'
+import { reasonText, runHeadline, stepSentence } from './sentences.ts'
 
-const STATUS_VARIANT = { completed: 'success', running: 'default', waiting: 'outline', failed: 'destructive', skipped: 'warning' } as const
+const STATUS_VARIANT = { completed: 'success', running: 'default', waiting: 'outline', failed: 'destructive', skipped: 'warning', cancelled: 'outline' } as const
 
 function StepIcon({ step }: { step: AutomationRun['log'][number] }) {
   const cls = 'mt-0.5 size-3.5 shrink-0'
@@ -78,6 +78,12 @@ export function RunLog({
                     <span className="min-w-0 break-words">{stepSentence(t, step)}</span>
                   </li>
                 ))}
+                {run.error ? (
+                  <li className="flex gap-2 text-sm leading-snug text-foreground">
+                    <X className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden />
+                    <span className="min-w-0 break-words">{t('automations.runs.steps.stopped', { reason: reasonText(t, run.error) })}</span>
+                  </li>
+                ) : null}
               </ol>
             </li>
           ))}

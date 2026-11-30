@@ -201,16 +201,19 @@ function EditorForm({
       return { action, id }
     },
     onSuccess: ({ action, id: savedId }) => {
-      setSaved(form)
+      // Pause and resume don't send the form, so they must not mark edits as saved.
+      if (action !== 'pause' && action !== 'resume') setSaved(form)
       refresh()
       if (action === 'create' || action === 'createAndActivate') onCreated?.(savedId)
       else setNotice(action === 'save' ? t('automations.editor.saved') : action === 'activate' ? t('automations.editor.activated') : null)
     },
   })
 
+  const accountKnown = accounts.some((a) => a.id === form.accountId)
   const submit = (action: Parameters<typeof run.mutate>[0]) => {
     if (action !== 'pause' && action !== 'resume') {
       const found = errorsOf(form)
+      if (!accountKnown) found.accountId = t('automations.editor.where.chooseAccount')
       setErrors(found)
       if (Object.keys(found).length) return
     }
@@ -258,10 +261,15 @@ function EditorForm({
         <Step n={1} title={t('automations.editor.where.title')}>
           <FormField label={t('automations.editor.where.account')} error={err('accountId')} className="max-w-sm">
             <NativeSelect
-              value={form.accountId}
+              value={accountKnown ? form.accountId : ''}
               disabled={readOnly}
               onChange={(e) => set({ accountId: e.target.value, posts: { kind: 'all' } })}
             >
+              {accountKnown ? null : (
+                <option value="" disabled>
+                  {t('automations.editor.where.chooseAccount')}
+                </option>
+              )}
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   @{a.username}

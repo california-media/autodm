@@ -6,6 +6,7 @@ import en from '../../i18n/locales/en.json'
 import { renderWithRouter } from '../../test-utils.tsx'
 import { AutomationEditor } from './AutomationEditor.tsx'
 import { AutomationList } from './AutomationList.tsx'
+import { AutomationTabs } from './AutomationTabs.tsx'
 import { RunLog } from './RunLog.tsx'
 
 const ACCOUNT = '0123456789abcdef01234567'
@@ -139,7 +140,65 @@ describe('AutomationEditor', () => {
   })
 })
 
+describe('final review fixes', () => {
+  const liveDetail = (form = sampleForm({ accountId: ACCOUNT })) => ({
+    automation: { id: 'auto1', name: 'Price list', status: 'active', form, activeVersion: 1, stats: summary.stats, createdAt: summary.updatedAt, updatedAt: summary.updatedAt },
+    hasUnpublishedChanges: false,
+    overlaps: [],
+  })
+  const serve = (detail: unknown) =>
+    fetchMock.mockImplementation(async (url, init) => {
+      const path = String(url).replace('https://api.test', '')
+      if (path === '/v1/w/maya/automations/auto1' && !init?.method) return json(detail)
+      if (path === '/v1/w/maya/automations/auto1/runs') return json({ runs: [] })
+      if (path === '/v1/w/maya/accounts') return json({ accounts: [account] })
+      if (path === `/v1/w/maya/accounts/${ACCOUNT}`) return json(accountDetail)
+      return new Response(null, { status: 204 })
+    })
+
+  it('keeps unsaved edits after pausing (final review I6)', async () => {
+    const user = userEvent.setup()
+    serve(liveDetail())
+    await renderWithRouter(<AutomationEditor slug="maya" canManage automationId="auto1" />)
+    const reply = await screen.findByLabelText('Reply 1')
+    await user.clear(reply)
+    await user.type(reply, 'New reply')
+    await user.click(screen.getByRole('button', { name: en.automations.editor.pause }))
+    await waitFor(() => expect(calls()).toContain('POST /v1/w/maya/automations/auto1/pause'))
+    expect(screen.getByRole('button', { name: en.automations.editor.activateChanges })).toBeVisible()
+    expect(screen.getByRole('button', { name: en.automations.editor.save })).toBeEnabled()
+  })
+
+  it('keeps unsaved edits when switching tabs (final review I6)', async () => {
+    const user = userEvent.setup()
+    serve(liveDetail())
+    await renderWithRouter(<AutomationTabs slug="maya" canManage automationId="auto1" live practiceAccountId={undefined} />)
+    await user.click(screen.getByRole('tab', { name: en.automations.tabs.edit }))
+    const name = await screen.findByLabelText(en.automations.editor.name)
+    await user.clear(name)
+    await user.type(name, 'Renamed')
+    await user.click(screen.getByRole('tab', { name: en.automations.tabs.runs }))
+    await user.click(screen.getByRole('tab', { name: en.automations.tabs.edit }))
+    expect(screen.getByLabelText(en.automations.editor.name)).toHaveValue('Renamed')
+  })
+
+  it('asks for an account when the saved one is gone (final review I5)', async () => {
+    serve(liveDetail(sampleForm({ accountId: 'ffffffffffffffffffffffff' })))
+    await renderWithRouter(<AutomationEditor slug="maya" canManage automationId="auto1" />)
+    expect(await screen.findByLabelText(en.automations.editor.where.account)).toHaveValue('')
+    expect(screen.getByRole('option', { name: en.automations.editor.where.chooseAccount })).toBeInTheDocument()
+  })
+})
+
 describe('RunLog', () => {
+  it('says why a run stopped (final review M1)', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ runs: [{ id: 'r2', status: 'failed', error: 'too_many_steps', contact: { username: 'x' }, comment: { text: 'PRICE' }, createdAt: '2026-11-28T10:00:00.000Z', log: [] }] }),
+    )
+    await renderWithRouter(<RunLog slug="maya" automationId="auto1" />)
+    expect(await screen.findByText('Stopped: it went around too many times')).toBeVisible()
+  })
+
   it('tells the story of each run in plain sentences', async () => {
     fetchMock.mockImplementation(async () =>
       json({

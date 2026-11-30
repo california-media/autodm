@@ -61,6 +61,7 @@ export class ApiStack extends Stack {
     this.queue = new sqs.Queue(this, 'Jobs', {
       // AWS guidance: visibility timeout ≥ 6 × the consumer's timeout.
       visibilityTimeout: Duration.seconds(WORKER_TIMEOUT.toSeconds() * 6),
+      // Keep in step with MAX_RECEIVE_COUNT in packages/core/src/queue/types.ts (last attempt gives up runs).
       deadLetterQueue: { queue: this.dlq, maxReceiveCount: 6 },
       encryption: sqs.QueueEncryption.SQS_MANAGED,
       enforceSSL: true,

@@ -20,10 +20,15 @@ export interface JobQueue {
   enqueueBatch(jobs: QueueJob[]): Promise<void>
 }
 
+/** Deliveries before SQS moves a job to the dead-letter queue (infra uses the same number). */
+export const MAX_RECEIVE_COUNT = 6
+
 export interface JobContext {
   logger: Logger
   /** 1 on first delivery; SQS ApproximateReceiveCount afterwards. */
   attempt: number
+  /** No retry follows a failure of this delivery (last SQS attempt, or the local queue). */
+  finalAttempt?: boolean
 }
 
 export type JobHandler = (job: QueueJob, ctx: JobContext) => Promise<void>

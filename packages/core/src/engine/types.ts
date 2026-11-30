@@ -20,7 +20,7 @@ export interface EngineDeps {
   now?: () => Date
 }
 
-export type RunStatus = 'running' | 'waiting' | 'completed' | 'failed' | 'skipped'
+export type RunStatus = 'running' | 'waiting' | 'completed' | 'failed' | 'skipped' | 'cancelled'
 
 export interface RunLogEntry {
   nodeId: string
@@ -43,10 +43,13 @@ export type RunDoc = TenantDoc & {
   commentId: string
   commentDocId: ObjectId
   postId: string | null
+  /** `<contactId>:<postId>`: one run per person per post. Unset when a run ends having sent nothing. */
+  cooldownKey?: string
   status: RunStatus
   cursor: string
   /** How many times each node has run: the `attempt` that keeps sends idempotent across tap loops. */
   visits: Record<string, number>
+  /** Nodes run since the person's last action (the 25-step budget resets on each tap). */
   steps: number
   log: RunLogEntry[]
   error?: string

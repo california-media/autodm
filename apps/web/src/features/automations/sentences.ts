@@ -9,6 +9,10 @@ const REASONS = new Set([
   'account_not_active',
   'workspace_inactive',
   'too_many_steps',
+  'gave_up',
+  'expired',
+  'automation_deleted',
+  'account_disconnected',
 ])
 
 /** "Comments containing PRICE or LINK on any post". */

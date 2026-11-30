@@ -68,3 +68,55 @@ Each line is the decision, the reason, and what it costs if wrong.
 - Stale `lastError` on reconnect (partly fixed: a successful event sign-up clears it).
 - Legal copy: the "someone else's AutoDM messaged you" section; 12-month retention is not implemented.
 - No UI hint yet when `webhookSubscribed` is false.
+
+## Phase 4a (automations): final review, 2026-11-30
+
+### Fixed (each with a test that failed first)
+
+- **I1:** a follower-check button message that couldn't be sent no longer leaves the run waiting. The run ends there, so later unrelated messages get nothing.
+- **I2:** waiting runs now end properly:
+  - a typed reply counts as a tap only within 24 h of the button;
+  - a button tap works for up to 7 days;
+  - the daily cron expires runs that waited longer;
+  - deleting an automation cancels its waiting runs.
+- **I3:** the 25-step budget resets on each tap, so a person who follows after several taps still gets the content.
+- **I4:** on the queue's last attempt (or the local queue's only one), a run whose step keeps failing is marked failed (`gave_up`) instead of staying "Running".
+- **I5:** reconnecting an account re-links its automations (`accountRef`). The editor shows "Choose an account" when the saved account is gone.
+- **I6:** Pause/Resume no longer mark unsaved edits as saved. The Settings tab stays mounted, so switching tabs keeps edits.
+- **M1 (re-graded):** the run log says why a run stopped.
+- **M10 (re-graded):** the message plus its link must fit Instagram's 1000-character limit.
+- **M4 (re-graded):** a run that sent nothing releases the "once per person per post" cooldown, so testers can try again. The old index is retired automatically.
+
+### Rulings (declined review items)
+
+Each line is the decision, the reason, and what it costs if wrong.
+
+- **Verify during the live Instagram test:**
+  - whether private replies accept quick-reply buttons;
+  - whether a commenter's id equals their messaging id.
+
+  If either fails, the follower check breaks on real Instagram. Typed replies still resume within 24 h. Fallback if needed: tell people to "reply YES" in the prompt.
+- **"List replies" check before re-sending a public reply stuck in `sending`:** needs the real API (live test). If wrong: a rare duplicate public reply after a crash.
+- **Human takeover via echoes, opt-out keywords, follow-up cancellations:** Phase 5, which is parked. If wrong: the bot can still answer while the creator replies by hand, but only within the 24 h typed-reply window or on a button tap.
+- **Comments from other accounts connected to the same workspace:** deferred. If wrong: two connected accounts could trigger each other's automations.
+- **No per-contact limit on taps:** the hourly DM rate limit bounds it. If wrong: someone tapping repeatedly gets repeated nudges.
+- **Ordering by creation time instead of a priority field;** overview counts every run: kept.
+
+### Deferred minors
+
+- **Run log wording:** "Skipped: …" doesn't name the step; a typed reply is logged as "They tapped the button".
+- **"Create and turn on":** if activation fails, the new draft's id is lost and a retry creates another draft.
+- **Retried private reply after a crash:** calls Instagram again, and its "already replied" error fails the run. Treat that error on a `sending` step as sent.
+- **Run lease:** isn't renewed per node and equals the worker timeout. Renew it if the timeout grows.
+- **Keyword matching:** has no word boundaries ("hi" matches "this"; excluding "no" blocks "know"). Accents and other marks are always stripped. The owner's call.
+- **List and overlaps:** both use the draft's form and account, not the live version.
+- **Two simultaneous activations:** the second one returns a 500 (duplicate version number).
+- **Editor accessibility:**
+  - radio groups have no accessible names;
+  - "Draft saved" and validation summaries aren't announced;
+  - focus doesn't move to the first error.
+- **Nits:**
+  - `finish()` uses `new Date()` instead of `deps.now`;
+  - a `missing_step` on resume skips `stats.failed`;
+  - the `opts` ternary in `worker.ts` is dead code.
+- **Web bundle:** the main chunk is 187 KB gzip against a 200 KB budget (existing framework code).

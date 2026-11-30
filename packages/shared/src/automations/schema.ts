@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+/** Instagram's limit for one message's text. */
+export const INSTAGRAM_TEXT_LIMIT = 1000
+
 export const KEYWORD_MATCH_MODES = ['contains', 'equals', 'starts_with'] as const
 export type KeywordMatchMode = (typeof KEYWORD_MATCH_MODES)[number]
 
@@ -74,6 +77,11 @@ export const simpleAutomationSchema = z
     if (form.dm.enabled) {
       check(enabledContent.dmText, form.dm.text, ['dm', 'text'])
       if (form.dm.link) check(linkSchema, form.dm.link, ['dm', 'link'])
+      // Instagram rejects message text over 1000 characters; the link is sent inside the text.
+      const link = form.dm.link ? `\n\n${form.dm.link.label}: ${form.dm.link.url}`.length : 0
+      if (form.dm.text.trim().length + link > INSTAGRAM_TEXT_LIMIT) {
+        ctx.addIssue({ code: 'custom', message: `With the link, this message is over Instagram's ${INSTAGRAM_TEXT_LIMIT}-character limit`, path: ['dm', 'text'] })
+      }
     }
     if (form.followGate.enabled) {
       if (!form.dm.enabled) {

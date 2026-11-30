@@ -2,11 +2,12 @@ import { setupConnectedAccount } from '@autodm/core/accounts'
 import type { DataAccess } from '@autodm/core/data'
 import { ObjectId } from '@autodm/core/db'
 import type { Env } from '@autodm/core/env'
-import { executeRun, handleProcessedEvent, RUN_STEP_JOB } from '@autodm/core/engine'
+import { handleProcessedEvent, RUN_STEP_JOB, runStepJob } from '@autodm/core/engine'
 import { NonRetryableJobError } from '@autodm/core/errors'
 import { processEvent } from '@autodm/core/events'
 import type { Logger } from '@autodm/core/log'
 import { syncPosts } from '@autodm/core/posts'
+import { MAX_RECEIVE_COUNT } from '@autodm/core/queue'
 import type { JobHandlers, JobQueue } from '@autodm/core/queue'
 import { parseKeyring } from '@autodm/core/security'
 import { handleSpikePing } from '@autodm/core/spike'
@@ -38,7 +39,9 @@ export function buildJobHandlers(deps: { data: DataAccess; env: Env; queue: JobQ
 
     [RUN_STEP_JOB]: async (job, ctx) => {
       const { orgId, runId } = parse(runJob, job.payload)
-      await executeRun(engine(ctx.logger), new ObjectId(orgId), new ObjectId(runId))
+      await runStepJob(engine(ctx.logger), new ObjectId(orgId), new ObjectId(runId), {
+        finalAttempt: ctx.finalAttempt ?? ctx.attempt >= MAX_RECEIVE_COUNT,
+      })
     },
 
     'posts.sync': async (job) => {

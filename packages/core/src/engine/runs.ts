@@ -8,6 +8,11 @@ import { RUN_STEP_JOB } from './types.ts'
 import type { EngineDeps, RunDoc } from './types.ts'
 
 const DUPLICATE_KEY = 11000
+const HOUR_MS = 3_600_000
+/** How long a run waits for a tap before it expires. */
+export const WAIT_LIMIT_MS = 7 * 24 * HOUR_MS
+/** How long after the button a typed reply still counts as the tap. */
+export const TYPED_REPLY_WINDOW_MS = 24 * HOUR_MS
 export const runsOf = (scope: TenantScope) => scope.collection<RunDoc>('automation_runs')
 
 export async function loadVersion(scope: TenantScope, automationId: ObjectId, n: number): Promise<AutomationVersionDoc | null> {
@@ -64,6 +69,7 @@ export async function startRunsForComment(
       commentId: comment.providerCommentId,
       commentDocId: comment._id,
       postId: comment.postId,
+      cooldownKey: `${ctx.contactId.toHexString()}:${comment.postId ?? ''}`,
       status: 'running',
       cursor: trigger.id,
       visits: {},
@@ -96,16 +102,18 @@ export async function resumeRunsForInbound(
 ): Promise<ObjectId | null> {
   const scope = deps.data.forOrg(ctx.orgId)
   const runs = runsOf(scope)
+  const now = deps.now?.() ?? new Date()
   const tap = parseTapPayload(ctx.event.payload)
   const mine = { accountId: ctx.accountId, contactId: ctx.contactId, status: 'waiting' as const }
+  // A tap on our button works for as long as the run waits (≤ 7 days, then it expires). A typed reply
+  // only counts as a tap within 24 hours of the button, so later unrelated messages never resume it.
   const run = tap
-    ? await runs.findOne({ ...mine, _id: new ObjectId(tap.runId), cursor: tap.nodeId })
-    : (await runs.find(mine).sort({ updatedAt: -1 }).limit(1).toArray())[0] ?? null
+    ? await runs.findOne({ ...mine, _id: new ObjectId(tap.runId), cursor: tap.nodeId, updatedAt: { $gte: new Date(now.getTime() - WAIT_LIMIT_MS) } })
+    : ((await runs.find({ ...mine, updatedAt: { $gte: new Date(now.getTime() - TYPED_REPLY_WINDOW_MS) } }).sort({ updatedAt: -1 }).limit(1).toArray())[0] ?? null)
   if (!run) return null
 
   const version = await loadVersion(scope, run.automationId, run.version)
   const next = version ? (nextNodeId(version.graph, run.cursor, 'tapped') ?? nextNodeId(version.graph, run.cursor)) : null
-  const now = deps.now?.() ?? new Date()
   if (!next) {
     await runs.updateOne({ _id: run._id, status: 'waiting' }, { $set: { status: 'failed', error: 'missing_step', updatedAt: now } })
     return null
@@ -113,12 +121,32 @@ export async function resumeRunsForInbound(
   const resumed = await runs.updateOne(
     { _id: run._id, status: 'waiting', cursor: run.cursor },
     {
-      $set: { status: 'running', cursor: next, updatedAt: now },
-      $inc: { [`visits.${run.cursor}`]: 1, steps: 1 },
+      $set: { status: 'running', cursor: next, steps: 0, updatedAt: now },
+      $inc: { [`visits.${run.cursor}`]: 1 },
       $push: { log: { nodeId: run.cursor, kind: 'wait_for_tap', status: 'tapped', at: now } },
     },
   )
   if (resumed.modifiedCount === 0) return null // another delivery of the same tap got there first
   await enqueueStep(deps, ctx.orgId, run._id)
   return run._id
+}
+
+/** Daily: runs that waited longer than 7 days for a tap end as skipped ("they didn't tap"). */
+export async function expireWaitingRuns(data: EngineDeps['data'], now = new Date()): Promise<{ expired: number }> {
+  const db = await data.db()
+  // Maintenance scan across workspaces: ids only; each update goes through its workspace scope.
+  const stale = await db
+    .collection<{ _id: ObjectId; orgId: ObjectId; automationId: ObjectId }>('automation_runs')
+    .find({ status: 'waiting', updatedAt: { $lt: new Date(now.getTime() - WAIT_LIMIT_MS) } }, { projection: { _id: 1, orgId: 1, automationId: 1 } })
+    .toArray()
+  let expired = 0
+  for (const ref of stale) {
+    const scope = data.forOrg(ref.orgId)
+    const done = await runsOf(scope).updateOne({ _id: ref._id, status: 'waiting' }, { $set: { status: 'skipped', error: 'expired', updatedAt: now } })
+    if (done.modifiedCount === 1) {
+      expired++
+      await scope.collection<AutomationDoc>('automations').updateOne({ _id: ref.automationId }, { $inc: { 'stats.skipped': 1 } })
+    }
+  }
+  return { expired }
 }

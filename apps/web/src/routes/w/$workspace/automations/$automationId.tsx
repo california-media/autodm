@@ -4,10 +4,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Skeleton } from '../../../../components/ui/skeleton.tsx'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs.tsx'
-import { AutomationEditor } from '../../../../features/automations/AutomationEditor.tsx'
+import { AutomationTabs } from '../../../../features/automations/AutomationTabs.tsx'
 import { automationQuery } from '../../../../features/automations/queries.ts'
-import { RunLog } from '../../../../features/automations/RunLog.tsx'
 import { StatusBadge } from '../../../../features/automations/StatusBadge.tsx'
 import { PageHeader } from '../../../../features/shell/AppShell.tsx'
 import { accountsQuery, workspaceQuery } from '../../../../lib/workspace.ts'
@@ -49,19 +47,13 @@ function AutomationPage() {
       {!automation ? (
         <Skeleton className="h-96 rounded-xl" />
       ) : (
-        // Live automations open on their runs (is it working?); drafts open on their settings.
-        <Tabs defaultValue={automation.activeVersion !== null ? 'runs' : 'edit'}>
-          <TabsList>
-            <TabsTrigger value="runs">{t('automations.tabs.runs')}</TabsTrigger>
-            <TabsTrigger value="edit">{t('automations.tabs.edit')}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="runs">
-            <RunLog slug={slug} automationId={automationId} practiceAccountId={practice?.id} titleHidden />
-          </TabsContent>
-          <TabsContent value="edit">
-            <AutomationEditor slug={slug} canManage={canManageWorkspace(workspace.role)} automationId={automationId} />
-          </TabsContent>
-        </Tabs>
+        <AutomationTabs
+          slug={slug}
+          canManage={canManageWorkspace(workspace.role)}
+          automationId={automationId}
+          live={automation.activeVersion !== null}
+          practiceAccountId={practice?.id}
+        />
       )}
     </>
   )

@@ -2,7 +2,7 @@ import { sampleForm } from '@autodm/shared/testing'
 import type { SimpleAutomation } from '@autodm/shared'
 import type { Db } from 'mongodb'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { activateAutomation, createAutomation, pauseAutomation } from '../automations/service.ts'
+import { activateAutomation, archiveAutomation, createAutomation, pauseAutomation } from '../automations/service.ts'
 import { createDataAccess } from '../data/access.ts'
 import type { DataAccess } from '../data/access.ts'
 import { closeMongo, ensureIndexes, ObjectId } from '../db/index.ts'
@@ -15,9 +15,11 @@ import type { PracticeOutboxDoc } from '../practice/outbox.ts'
 import { buildPracticeCommentWebhook, buildPracticeMessageWebhook } from '../practice/simulate.ts'
 import { createMockProvider } from '../providers/mock.ts'
 import type { QueueJob } from '../queue/types.ts'
+import type { SocialProvider } from '../providers/types.ts'
+import { ProviderError } from '../errors.ts'
 import { encryptSecret, parseKeyring } from '../security/crypto.ts'
 import { getTestDb } from '../testing/mongo.ts'
-import { executeRun, handleProcessedEvent } from './index.ts'
+import { executeRun, expireWaitingRuns, handleProcessedEvent, runStepJob } from './index.ts'
 import type { EngineDeps, RunDoc } from './index.ts'
 
 const env = loadEnv({
@@ -39,6 +41,7 @@ let orgId: ObjectId
 let account: { _id: ObjectId; providerAccountId: string }
 let queued: (QueueJob & { delaySec?: number })[]
 let limits: Partial<Record<'public_reply' | 'private_reply' | 'dm', number>>
+let providerOverride: SocialProvider | undefined
 
 const queue = {
   enqueue: async (job: QueueJob, opts?: { delaySec?: number }) => {
@@ -48,7 +51,7 @@ const queue = {
     queued.push(...jobs)
   },
 }
-const deps = (): EngineDeps => ({ data, env, keyring, logger, queue, limitsFor: () => limits })
+const deps = (): EngineDeps => ({ data, env, keyring, logger, queue, limitsFor: () => limits, ...(providerOverride ? { providerFor: () => providerOverride as SocialProvider } : {}) })
 
 /** Runs queued jobs (events and run steps) until only delayed ones remain. */
 async function drain() {
@@ -98,6 +101,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   queued = []
   limits = {}
+  providerOverride = undefined
   orgId = new ObjectId()
   scope = data.forOrg(orgId)
   await data.system('organization').insertOne({ _id: orgId, name: 'Maya', slug: `maya-${orgId.toHexString()}`, trialEndsAt: new Date(Date.now() + 14 * DAY), createdAt: new Date() })
@@ -252,6 +256,86 @@ describe('automation engine', () => {
     const [run] = await runs()
     await scope.collection<RunDoc>('automation_runs').updateOne({ _id: run?._id }, { $set: { lockedUntil: new Date(Date.now() + 30_000), lockToken: 'other' } })
     await expect(executeRun(deps(), orgId, run?._id ?? new ObjectId())).rejects.toThrow(/busy/)
+  })
+
+  describe('final review fixes', () => {
+    it('ends the run when the button message could not be sent, so later messages get nothing (final review I1)', async () => {
+      await automation(gate())
+      await comment('late_nonfollower', 'PRICE', { at: new Date(Date.now() - 8 * DAY) })
+      const [run] = await runs()
+      expect(run?.status).toBe('completed')
+      expect(run?.log.map((l) => l.kind)).not.toContain('wait_for_tap')
+      const before = (await outbox()).length
+      await tap('late_nonfollower', undefined, { text: 'hey, unrelated question' })
+      expect(await outbox()).toHaveLength(before)
+    })
+
+    it('only lets a typed reply resume a run within 24 hours of the button (final review I2)', async () => {
+      await automation(gate())
+      await comment('slow.person', 'PRICE')
+      await scope.collection<RunDoc>('automation_runs').updateMany({}, { $set: { updatedAt: new Date(Date.now() - 25 * 3_600_000) } })
+      await tap('slow.person', undefined, { text: 'hi again' })
+      expect((await runs())[0]?.status).toBe('waiting')
+      expect((await outbox()).map((o) => o.kind)).toEqual(['public_reply', 'private_reply'])
+      // The button itself still works.
+      await tap('slow.person', await lastPayload())
+      expect((await runs())[0]?.status).toBe('completed')
+    })
+
+    it('stops waiting runs when the automation is deleted (final review I2)', async () => {
+      const id = await automation(gate())
+      await comment('jane_follower', 'PRICE')
+      const payload = await lastPayload()
+      await archiveAutomation(scope, id, 'u1')
+      expect((await runs())[0]).toMatchObject({ status: 'cancelled', error: 'automation_deleted' })
+      await tap('jane_follower', payload)
+      expect((await outbox()).map((o) => o.kind)).toEqual(['public_reply', 'private_reply'])
+    })
+
+    it('expires runs that waited more than 7 days (final review I2)', async () => {
+      await automation(gate())
+      await comment('gone.quiet', 'PRICE')
+      await scope.collection<RunDoc>('automation_runs').updateMany({}, { $set: { updatedAt: new Date(Date.now() - 8 * DAY) } })
+      expect((await expireWaitingRuns(data, new Date())).expired).toBeGreaterThanOrEqual(1)
+      expect((await runs())[0]).toMatchObject({ status: 'skipped', error: 'expired' })
+    })
+
+    it('still sends after many taps once the person follows (final review I3)', async () => {
+      await automation(gate())
+      await comment('jane_nonfollower', 'PRICE')
+      for (let i = 0; i < 7; i++) await tap('jane_nonfollower', await lastPayload())
+      expect((await runs())[0]?.status).toBe('waiting')
+      await scope.collection('contacts').updateOne({ providerUserId: 'practice_jane_nonfollower' }, { $set: { practiceFollowing: true } })
+      await tap('jane_nonfollower', await lastPayload())
+      expect((await runs())[0]?.status).toBe('completed')
+      expect((await outbox()).at(-1)?.text).toContain('Here is our price list')
+    })
+
+    it('marks the run failed when the queue gives up, instead of leaving it running (final review I4)', async () => {
+      await automation()
+      providerOverride = { ...createMockProvider(env), sendPublicCommentReply: async () => Promise.reject(new ProviderError('down', 'graph_2', true)) }
+      const hook = buildPracticeCommentWebhook(env, account, { username: 'unlucky', text: 'PRICE', postId: 'mock_post_1' })
+      await ingestWebhook({ data, queue, logger }, createMockProvider(env), hook)
+      const eventJob = queued.shift()
+      const result = await processEvent({ data, logger }, (eventJob?.payload as { eventId: string }).eventId)
+      await handleProcessedEvent(deps(), result)
+      const [run] = await runs()
+      const runId = run?._id ?? new ObjectId()
+      await expect(runStepJob(deps(), orgId, runId, { finalAttempt: false })).rejects.toBeInstanceOf(ProviderError)
+      expect((await runs())[0]?.status).toBe('running')
+      await expect(runStepJob(deps(), orgId, runId, { finalAttempt: true })).rejects.toBeInstanceOf(ProviderError)
+      expect((await runs())[0]).toMatchObject({ status: 'failed', error: 'gave_up' })
+    })
+
+    it('lets the same person try again after a run that sent nothing (final review M4)', async () => {
+      await automation()
+      await data.system('organization').updateOne({ _id: orgId }, { $set: { trialEndsAt: new Date(Date.now() - DAY) } })
+      await comment('tester', 'PRICE')
+      expect((await runs())[0]?.status).toBe('skipped')
+      await data.system('organization').updateOne({ _id: orgId }, { $set: { trialEndsAt: new Date(Date.now() + DAY) } })
+      await comment('tester', 'PRICE again')
+      expect((await runs()).map((r) => r.status)).toEqual(['skipped', 'completed'])
+    })
   })
 
   it('counts runs on the automation', async () => {
