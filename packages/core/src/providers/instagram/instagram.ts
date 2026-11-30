@@ -14,7 +14,7 @@ import { normalizeInstagramPayload } from './normalize.ts'
  */
 export const INSTAGRAM_SCOPES = ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages']
 
-type InstagramEnv = Pick<Env, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION' | 'META_LOGIN_CONFIG_ID'>
+type InstagramEnv = Pick<Env, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION' | 'META_LOGIN_CONFIG_ID'> & Partial<Pick<Env, 'INSTAGRAM_APP_SECRET'>>
 
 interface TokenResponse {
   access_token: string
@@ -277,8 +277,12 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       return events
     },
 
-    // Unified Login webhooks arrive on the Meta app's Instagram object, signed with the Meta app secret.
-    verifyWebhook: ({ rawBody, headers }) => verifyHubSignature(appSecret, rawBody, headers.get('x-hub-signature-256')),
+    // Unified Login webhooks arrive on the Meta app's Instagram object, signed with the Meta app secret. A
+    // webhook set up on the "API setup with Instagram login" tab may be signed with the Instagram app secret.
+    verifyWebhook: ({ rawBody, headers }) => {
+      const signature = headers.get('x-hub-signature-256')
+      return [appSecret, env.INSTAGRAM_APP_SECRET].some((key) => Boolean(key) && verifyHubSignature(key as string, rawBody, signature))
+    },
     normalizeWebhookEvent: (payload) => normalizeInstagramPayload('instagram', payload),
   }
 }

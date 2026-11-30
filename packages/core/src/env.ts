@@ -49,6 +49,8 @@ export const envShape = {
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
   /** Unified Login configuration id (Meta dashboard → Instagram use case → API setup with Unified login). */
   META_LOGIN_CONFIG_ID: z.string().min(1).optional(),
+  /** Optional: the Instagram app secret ("API setup with Instagram login"), also accepted on webhook signatures. */
+  INSTAGRAM_APP_SECRET: z.string().min(1).optional(),
   META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/, 'Must look like v27.0').default('v27.0'),
 }
 

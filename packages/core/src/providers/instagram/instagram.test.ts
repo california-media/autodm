@@ -189,6 +189,13 @@ describe('Instagram posts and webhooks', () => {
     expect(calls[0]?.url).toContain('subscribed_fields=comments%2Cmessages%2Cmessaging_postbacks')
   })
 
+  it('also accepts signatures made with the Instagram app secret when it is set (webhooks set up on the Instagram-login tab)', () => {
+    const rawBody = '{"object":"instagram","entry":[]}'
+    const signed = { rawBody, headers: new Headers({ 'x-hub-signature-256': hubSignature('ig-secret', rawBody) }) }
+    expect(createInstagramProvider(env).verifyWebhook(signed)).toBe(false)
+    expect(createInstagramProvider({ ...env, INSTAGRAM_APP_SECRET: 'ig-secret' }).verifyWebhook(signed)).toBe(true)
+  })
+
   it('verifies Meta signatures with the app secret', () => {
     const rawBody = '{"object":"instagram","entry":[]}'
     const ig = createInstagramProvider(env)
