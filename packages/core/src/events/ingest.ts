@@ -33,7 +33,11 @@ export async function ingestWebhook(
   provider: SocialProvider,
   req: { rawBody: string; headers: Headers },
 ): Promise<{ accepted: number; duplicates: number }> {
-  if (!provider.verifyWebhook(req)) throw new UnauthorizedError('Invalid webhook signature')
+  if (!provider.verifyWebhook(req)) {
+    // Never log the body or the signature itself; whether one was sent is enough to diagnose.
+    deps.logger.warn({ provider: provider.id, signed: req.headers.has('x-hub-signature-256') }, 'webhook signature did not match; delivery refused')
+    throw new UnauthorizedError('Invalid webhook signature')
+  }
   let payload: unknown
   try {
     payload = JSON.parse(req.rawBody)
@@ -71,6 +75,20 @@ export async function ingestWebhook(
     await events.updateOne({ _id: eventId }, { $set: { enqueuedAt: new Date() } })
   }
 
-  if (accepted + duplicates > 0) deps.logger.debug({ provider: provider.id, accepted, duplicates }, 'webhook ingested')
+  // Which fields arrived (names only), so a delivery that carried nothing usable is visible in the log.
+  const fields = webhookFields(payload)
+  deps.logger.info({ provider: provider.id, accepted, duplicates, fields }, accepted + duplicates > 0 ? 'webhook ingested' : 'webhook had no events AutoDM uses')
   return { accepted, duplicates }
+}
+
+function webhookFields(payload: unknown): string[] {
+  const entries = (payload as { entry?: unknown[] } | null)?.entry
+  if (!Array.isArray(entries)) return []
+  const names = new Set<string>()
+  for (const entry of entries) {
+    const e = entry as { changes?: { field?: unknown }[]; messaging?: unknown[] }
+    for (const change of e.changes ?? []) if (typeof change.field === 'string') names.add(change.field)
+    if (Array.isArray(e.messaging) && e.messaging.length) names.add('messaging')
+  }
+  return [...names]
 }

@@ -23,6 +23,7 @@ export function webhookRoutes(deps: AppDeps) {
         c.req.query('hub.mode') === 'subscribe' &&
         Boolean(deps.env.META_WEBHOOK_VERIFY_TOKEN) &&
         c.req.query('hub.verify_token') === deps.env.META_WEBHOOK_VERIFY_TOKEN
+      c.get('logger').info({ provider: c.req.param('provider'), ok }, ok ? 'webhook address verified' : 'webhook verification refused (verify token mismatch)')
       return ok ? c.text(c.req.query('hub.challenge') ?? '') : c.text('Forbidden', 403)
     })
     .post('/:provider', async (c) => {

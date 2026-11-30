@@ -1,5 +1,5 @@
 import type { Db } from 'mongodb'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createDataAccess } from '../data/access.ts'
 import type { DataAccess } from '../data/access.ts'
 import { closeMongo } from '../db/index.ts'
@@ -83,5 +83,17 @@ describe('ingestWebhook', () => {
     await expect(
       ingestWebhook({ data, queue, logger }, provider, { rawBody, headers: new Headers({ 'x-hub-signature-256': signMockPayload(rawBody, env) }) }),
     ).rejects.toBeInstanceOf(ValidationError)
+  })
+
+  it('leaves a trace when a delivery is refused or carries nothing AutoDM can use (live debugging)', async () => {
+    const warn = vi.fn()
+    const info = vi.fn()
+    const traced = { ...logger, warn, info, debug: vi.fn() } as unknown as typeof logger
+    const bad = { rawBody: '{"object":"instagram","entry":[]}', headers: new Headers({ 'x-hub-signature-256': 'sha256=deadbeef' }) }
+    await expect(ingestWebhook({ data, queue, logger: traced }, provider, bad)).rejects.toThrow(/signature/)
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ provider: provider.id, signed: true }), expect.stringMatching(/signature/))
+    const empty = '{"object":"instagram","entry":[{"id":"x","changes":[{"field":"story_insights","value":{}}]}]}'
+    await ingestWebhook({ data, queue, logger: traced }, provider, { rawBody: empty, headers: new Headers({ 'x-hub-signature-256': signMockPayload(empty, env) }) })
+    expect(info).toHaveBeenCalledWith(expect.objectContaining({ provider: provider.id, accepted: 0, fields: ['story_insights'] }), expect.any(String))
   })
 })
