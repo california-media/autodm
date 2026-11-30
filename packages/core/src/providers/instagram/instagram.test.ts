@@ -263,6 +263,38 @@ describe('Instagram availability', () => {
   })
 })
 
+describe('Instagram comment check (polling fallback)', () => {
+  it('lists recent comments on recent posts as comment events, newest window only', async () => {
+    const since = new Date('2026-11-30T07:00:00Z')
+    const { calls, fetchImpl } = fakeFetch({
+      [`GET ${GRAPH}/${IG}/media`]: { body: { data: [{ id: 'm1' }, { id: 'm2' }] } },
+      [`GET ${GRAPH}/m1/comments`]: {
+        body: {
+          data: [
+            { id: 'c_new', text: 'PRICE', timestamp: '2026-11-30T07:30:00+0000', from: { id: 'u1', username: 'fan' } },
+            { id: 'c_old', text: 'old', timestamp: '2026-11-29T07:30:00+0000', from: { id: 'u2', username: 'old.fan' } },
+          ],
+        },
+      },
+      [`GET ${GRAPH}/m2/comments`]: { body: { data: [] } },
+    })
+    const events = await createInstagramProvider(env, fetchImpl).listRecentComments!(ctx, { since, mediaLimit: 5 })
+    expect(events).toEqual([
+      expect.objectContaining({
+        provider: 'instagram',
+        accountProviderId: IG,
+        kind: 'comment',
+        objectId: 'c_new',
+        postId: 'm1',
+        text: 'PRICE',
+        actor: { providerUserId: 'u1', username: 'fan' },
+        isEcho: false,
+      }),
+    ])
+    expect(new URL(calls[0]?.url ?? '').searchParams.get('limit')).toBe('5')
+  })
+})
+
 describe('Unified Login webhooks', () => {
   it('reads comments that carry comment_id instead of id', () => {
     const events = createInstagramProvider(env).normalizeWebhookEvent({

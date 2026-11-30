@@ -463,7 +463,8 @@
         "token_invalid": "Instagram no longer accepts AutoDM's access. Reconnect the account.",
         "rate_limited": "Instagram asked AutoDM to slow down. It tries again automatically.",
         "signup_failed": "Instagram didn't accept AutoDM's request to receive comments.",
-        "other": "Instagram didn't accept AutoDM's request to receive comments ({{code}})."
+        "other": "Instagram didn't accept AutoDM's request to receive comments ({{code}}).",
+        "messages_access_off": "Instagram messages are switched off for AutoDM. In the Instagram app: Settings → Messages and story replies → Connected tools → turn on Allow access to messages."
       },
       "retry": "Try again",
       "retried": "Instagram accepted the request.",
@@ -657,7 +658,8 @@
         "user_unavailable": "Instagram says this person can't receive messages",
         "policy_block": "Instagram blocked it as possible spam",
         "rate_limited": "Instagram asked AutoDM to slow down",
-        "temporary": "Instagram was having trouble"
+        "temporary": "Instagram was having trouble",
+        "messages_access_off": "messages are switched off for this account in Instagram (Settings → Messages and story replies → Connected tools → Allow access to messages)"
       }
     },
     "preview": {

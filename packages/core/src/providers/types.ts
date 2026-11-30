@@ -62,6 +62,11 @@ export interface SocialProvider extends OAuthProvider {
   sendPrivateReply(ctx: ProviderContext, commentId: string, message: OutboundMessage): Promise<{ id: string }>
   sendDirectMessage(ctx: ProviderContext, recipientId: string, message: OutboundMessage): Promise<{ id: string }>
   checkFollowStatus(ctx: ProviderContext, userId: string): Promise<'following' | 'not_following' | 'unknown'>
+  /**
+   * Comment check for platforms whose comment notifications may not arrive (e.g. Instagram before App
+   * Review): recent comments on recent posts, newer than `since`, as comment events.
+   */
+  listRecentComments?(ctx: ProviderContext, opts: { since: Date; mediaLimit: number }): Promise<NormalizedEvent[]>
   verifyWebhook(req: { rawBody: string; headers: Headers }): boolean
   normalizeWebhookEvent(payload: unknown): NormalizedEvent[]
 }

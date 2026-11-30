@@ -45,35 +45,7 @@ export async function ingestWebhook(
     throw new ValidationError('Webhook body is not JSON')
   }
 
-  const events = deps.data.system<Omit<WebhookEventDoc, '_id'> & { _id?: ObjectId }>('webhook_events')
-  let accepted = 0
-  let duplicates = 0
-
-  for (const event of provider.normalizeWebhookEvent(payload)) {
-    const dedupeKey = dedupeKeyFor(event)
-    let eventId: ObjectId
-    try {
-      const res = await events.insertOne({
-        provider: provider.id,
-        dedupeKey,
-        accountProviderId: event.accountProviderId,
-        event,
-        status: 'received',
-        receivedAt: new Date(),
-      })
-      eventId = res.insertedId as ObjectId
-      accepted++
-    } catch (err) {
-      if ((err as { code?: number }).code !== DUPLICATE_KEY) throw err
-      duplicates++
-      const existing = await events.findOne({ provider: provider.id, dedupeKey })
-      // Stored before but never queued (e.g. the queue call failed last time): queue it now.
-      if (!existing?._id || existing.enqueuedAt) continue
-      eventId = existing._id
-    }
-    await deps.queue.enqueue({ type: 'event.process', payload: { eventId: eventId.toHexString() } })
-    await events.updateOne({ _id: eventId }, { $set: { enqueuedAt: new Date() } })
-  }
+  const { accepted, duplicates } = await storeEvents(deps, provider.id, provider.normalizeWebhookEvent(payload))
 
   // Which fields arrived (names only), so a delivery that carried nothing usable is visible in the log.
   const fields = webhookFields(payload)
@@ -91,4 +63,46 @@ function webhookFields(payload: unknown): string[] {
     if (Array.isArray(e.messaging) && e.messaging.length) names.add('messaging')
   }
   return [...names]
+}
+
+/**
+ * Persist events once each (unique dedupe key) and queue them for processing. Shared by webhooks and
+ * the comment check, so the same comment arriving both ways is handled once.
+ */
+export async function storeEvents(
+  deps: { data: DataAccess; queue: JobQueue },
+  providerId: string,
+  normalized: NormalizedEvent[],
+): Promise<{ accepted: number; duplicates: number }> {
+  const events = deps.data.system<Omit<WebhookEventDoc, '_id'> & { _id?: ObjectId }>('webhook_events')
+  let accepted = 0
+  let duplicates = 0
+
+  for (const event of normalized) {
+    const dedupeKey = dedupeKeyFor(event)
+    let eventId: ObjectId
+    try {
+      const res = await events.insertOne({
+        provider: providerId,
+        dedupeKey,
+        accountProviderId: event.accountProviderId,
+        event,
+        status: 'received',
+        receivedAt: new Date(),
+      })
+      eventId = res.insertedId as ObjectId
+      accepted++
+    } catch (err) {
+      if ((err as { code?: number }).code !== DUPLICATE_KEY) throw err
+      duplicates++
+      const existing = await events.findOne({ provider: providerId, dedupeKey })
+      // Stored before but never queued (e.g. the queue call failed last time): queue it now.
+      if (!existing?._id || existing.enqueuedAt) continue
+      eventId = existing._id
+    }
+    await deps.queue.enqueue({ type: 'event.process', payload: { eventId: eventId.toHexString() } })
+    await events.updateOne({ _id: eventId }, { $set: { enqueuedAt: new Date() } })
+  }
+
+  return { accepted, duplicates }
 }

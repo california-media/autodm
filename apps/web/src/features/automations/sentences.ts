@@ -19,6 +19,7 @@ const REASONS = new Set([
   'policy_block',
   'rate_limited',
   'temporary',
+  'messages_access_off',
 ])
 
 /** "Comments containing PRICE or LINK on any post". */

@@ -15,6 +15,8 @@ export const envShape = {
   MONGODB_DB: z.string().min(1).default('autodm'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   QUEUE_DRIVER: z.enum(['inline', 'sqs']).default('inline'),
+  /** Local server: check for new comments every N seconds (0 = off). Covers missing webhooks before App Review. */
+  COMMENT_POLL_SECONDS: z.coerce.number().int().min(0).max(3600).default(0),
   SQS_QUEUE_URL: z.url().optional(),
   ORIGIN_VERIFY_SECRET: z.string().min(32, 'Must be at least 32 characters').optional(),
   ENABLE_SPIKE_ROUTES: z

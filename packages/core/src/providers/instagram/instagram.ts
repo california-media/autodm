@@ -3,6 +3,7 @@ import type { Env } from '../../env.ts'
 import { ProviderError, ValidationError } from '../../errors.ts'
 import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
 import { verifyHubSignature } from '../signature.ts'
+import type { NormalizedEvent } from '../events.ts'
 import type { ConnectedIdentity, OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from '../types.ts'
 import { graphRequest, withQuery } from './graph.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
@@ -28,6 +29,13 @@ interface AssignedAccount {
 interface Profile {
   name?: string
   profile_picture_url?: string
+}
+
+interface CommentItem {
+  id: string
+  text?: string
+  timestamp?: string
+  from?: { id?: string; username?: string }
 }
 
 interface MediaItem {
@@ -222,6 +230,36 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
         // Instagram only answers after the person has messaged the account (spec §10.4). Never guess.
         return 'unknown'
       }
+    },
+
+    listRecentComments: async (ctx, { since, mediaLimit }) => {
+      const media = await graphRequest<{ data?: { id: string }[] }>(
+        fetchImpl,
+        withQuery(`${graph}/${account(ctx)}/media`, { fields: 'id', limit: mediaLimit, ...auth(ctx.accessToken) }),
+      )
+      const events: NormalizedEvent[] = []
+      for (const m of media.data ?? []) {
+        const res = await graphRequest<{ data?: CommentItem[] }>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(m.id)}/comments`, { fields: 'id,text,timestamp,from{id,username}', limit: 50, ...auth(ctx.accessToken) }),
+        )
+        for (const c of res.data ?? []) {
+          const at = c.timestamp ? new Date(c.timestamp) : null
+          if (!at || at < since || !c.from?.id) continue
+          events.push({
+            provider: 'instagram',
+            accountProviderId: ctx.providerAccountId,
+            kind: 'comment',
+            actor: { providerUserId: c.from.id, ...(c.from.username ? { username: c.from.username } : {}) },
+            objectId: c.id,
+            postId: m.id,
+            ...(c.text !== undefined ? { text: c.text } : {}),
+            occurredAt: at,
+            isEcho: false,
+          })
+        }
+      }
+      return events
     },
 
     // Unified Login webhooks arrive on the Meta app's Instagram object, signed with the Meta app secret.

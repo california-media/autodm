@@ -18,6 +18,7 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `MONGODB_DB` | no | `autodm` | `autodm_dev` | `.env.local`; SSM `/autodm/<stage>/MONGODB_DB` |
 | `LOG_LEVEL` | no | `info` | `debug` | `.env.local`; Lambda env |
 | `QUEUE_DRIVER` | no | `inline` | `sqs` | `.env.local`; Lambda env (CDK sets `sqs`) |
+| `COMMENT_POLL_SECONDS` | no | `0` (off) | `30` | Local server only: check connected accounts for new comments every N seconds, for while Meta isn't sending comment notifications yet (before App Review). Deduplicated with webhooks. | `.env.local` |
 | `SQS_QUEUE_URL` | when `QUEUE_DRIVER=sqs` | — | `https://sqs.eu-central-1.amazonaws.com/123/AutoDm-dev-Api-Jobs` | Lambda env (CDK) |
 | `ORIGIN_VERIFY_SECRET` | when `STAGE` is `dev` or `prod` | — | 32+ random characters | Lambda env (CDK, from the deploy-time variable below) |
 | `ENABLE_SPIKE_ROUTES` | no | `false` | `true` | `.env.local`; Lambda env (CDK) |

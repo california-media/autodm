@@ -30,6 +30,8 @@ export type SocialAccountDoc = TenantDoc & {
   lastError?: string
   /** Whether the platform accepted our request to send this account's events (false = retried daily). */
   webhookSubscribed?: boolean
+  /** When the comment check last asked the platform for new comments. */
+  lastCommentPollAt?: Date
 }
 
 interface TrialClaimDoc {

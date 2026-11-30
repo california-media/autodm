@@ -32,6 +32,8 @@ export function classifyGraphError(error: GraphError, httpStatus: number): Class
   if (code === 368) return { providerCode: 'policy_block', retryable: false }
   // Documented codes first; the message match only decides among what's left.
   if (ALREADY_REPLIED.test(message)) return { providerCode: 'already_replied', retryable: false }
+  // The account itself switched off "Allow access to messages" in Instagram's settings.
+  if (/disabled access to Instagram Direct Messaging/i.test(message)) return { providerCode: 'messages_access_off', retryable: false }
   if (code !== undefined && PERMISSION_CODES.has(code)) return { providerCode: 'not_approved', retryable: false }
   if ((code !== undefined && TEMPORARY_CODES.has(code)) || httpStatus === 429 || httpStatus >= 500) {
     return { providerCode: httpStatus === 429 ? 'rate_limited' : 'temporary', retryable: true }

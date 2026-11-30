@@ -1,7 +1,9 @@
 import { serve } from '@hono/node-server'
 import { closeMongo } from '@autodm/core/db'
 import { loadEnv } from '@autodm/core/env'
+import { pollComments } from '@autodm/core/events'
 import { createLogger } from '@autodm/core/log'
+import { parseKeyring } from '@autodm/core/security'
 import { InlineQueue } from '@autodm/core/queue'
 import type { JobHandlers } from '@autodm/core/queue'
 import { buildDeps } from './deps.ts'
@@ -21,6 +23,22 @@ handlers = buildJobHandlers({ data: deps.data, env, queue })
 const app = createApp(deps)
 
 const server = serve({ fetch: app.fetch, port: PORT }, () => logger.info(`API listening on http://localhost:${PORT}`))
+
+// Comment check (COMMENT_POLL_SECONDS): picks up comments Meta doesn't notify us about yet.
+if (env.COMMENT_POLL_SECONDS > 0) {
+  const keyring = parseKeyring(env.TOKEN_ENCRYPTION_KEYS)
+  let running = false
+  setInterval(() => {
+    if (running) return
+    running = true
+    pollComments({ data: deps.data, env, keyring, logger, queue })
+      .catch((err: unknown) => logger.warn({ err }, 'comment check failed'))
+      .finally(() => {
+        running = false
+      })
+  }, env.COMMENT_POLL_SECONDS * 1000)
+  logger.info(`comment check every ${env.COMMENT_POLL_SECONDS}s`)
+}
 
 const shutdown = async () => {
   server.close()

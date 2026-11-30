@@ -20,6 +20,7 @@ describe('Instagram refusals in plain codes (go-live)', () => {
     [{ code: 1200, message: 'Temporary send message failure. Please try again later' }, 400, 'temporary', true],
     [{ code: 368, message: 'Already sent too many replies; temporarily blocked' }, 400, 'policy_block', false],
     [{ code: 100, message: 'Invalid parameter' }, 400, 'graph_100', false],
+    [{ code: 200, message: 'The account owner has disabled access to Instagram Direct Messaging Outside of Instagram App.' }, 400, 'messages_access_off', false],
   ])('%o (HTTP %i) → %s', (error, status, providerCode, retryable) => {
     expect(classifyGraphError(error, status)).toEqual({ providerCode, retryable })
   })

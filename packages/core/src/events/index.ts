@@ -1,4 +1,6 @@
-export { ingestWebhook } from './ingest.ts'
+export { ingestWebhook, storeEvents } from './ingest.ts'
+export { pollComments } from './poll.ts'
+export type { PollDeps } from './poll.ts'
 export type { WebhookEventDoc, WebhookEventStatus } from './ingest.ts'
 export { processEvent } from './process.ts'
 export type { CommentDoc, ContactDoc, ProcessResult } from './process.ts'
