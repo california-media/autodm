@@ -1,9 +1,9 @@
 import { ProviderError } from '../../errors.ts'
-
-const RETRYABLE_CODES = new Set([1, 2, 4, 17, 32, 341, 613])
+import { classifyGraphError } from './errors.ts'
+import type { GraphError } from './errors.ts'
 
 interface GraphErrorBody {
-  error?: { message?: string; code?: number; error_subcode?: number }
+  error?: GraphError
 }
 
 /** Calls the Instagram Graph API and turns error responses into ProviderError (retryable or not). */
@@ -16,11 +16,10 @@ export async function graphRequest<T>(fetchImpl: typeof fetch, url: string, init
   }
   const body = (await res.json().catch(() => ({}))) as T & GraphErrorBody
   if (res.ok && !body.error) return body
-  const code = body.error?.code
   const message = body.error?.message ?? `Instagram returned ${res.status}`
-  if (code === 190) throw new ProviderError(message, 'token_invalid', false, { httpStatus: 401 })
-  const retryable = res.status === 429 || res.status >= 500 || (code !== undefined && RETRYABLE_CODES.has(code))
-  throw new ProviderError(message, code !== undefined ? `graph_${code}` : `http_${res.status}`, retryable, { httpStatus: res.status })
+  const { providerCode, retryable } = classifyGraphError(body.error ?? {}, res.status)
+  // Platform failures surface as 502 from our API, never as Instagram's own status (e.g. 401/403).
+  throw new ProviderError(message, providerCode, retryable, { httpStatus: 502 })
 }
 
 export function withQuery(base: string, params: Record<string, string | number | undefined>): string {

@@ -191,6 +191,26 @@ describe('final review fixes', () => {
 })
 
 describe('RunLog', () => {
+  it('explains Instagram refusals in plain words (go-live)', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({
+        runs: [
+          {
+            id: 'r3',
+            status: 'failed',
+            error: 'not_approved',
+            contact: { username: 'x' },
+            comment: { text: 'PRICE' },
+            createdAt: '2026-11-28T10:00:00.000Z',
+            log: [{ nodeId: 'private_reply', kind: 'private_reply', status: 'failed', reason: 'not_approved', text: 'Hi', at: '2026-11-28T10:00:00.000Z' }],
+          },
+        ],
+      }),
+    )
+    await renderWithRouter(<RunLog slug="maya" automationId="auto1" />)
+    expect(await screen.findByText(`Couldn't send: ${en.automations.runs.reasons.not_approved}`)).toBeVisible()
+  })
+
   it('says why a run stopped (final review M1)', async () => {
     fetchMock.mockImplementation(async () =>
       json({ runs: [{ id: 'r2', status: 'failed', error: 'too_many_steps', contact: { username: 'x' }, comment: { text: 'PRICE' }, createdAt: '2026-11-28T10:00:00.000Z', log: [] }] }),

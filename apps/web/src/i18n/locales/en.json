@@ -649,7 +649,13 @@
         "gave_up": "Instagram kept failing, so AutoDM gave up",
         "expired": "they didn't tap within 7 days",
         "automation_deleted": "the automation was deleted",
-        "account_disconnected": "the account was disconnected"
+        "account_disconnected": "the account was disconnected",
+        "not_approved": "Meta hasn't approved messaging for everyone yet, so only accounts added as testers can get messages",
+        "token_invalid": "Instagram no longer accepts AutoDM's access, so reconnect the account",
+        "user_unavailable": "Instagram says this person can't receive messages",
+        "policy_block": "Instagram blocked it as possible spam",
+        "rate_limited": "Instagram asked AutoDM to slow down",
+        "temporary": "Instagram was having trouble"
       }
     },
     "preview": {

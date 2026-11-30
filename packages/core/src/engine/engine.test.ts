@@ -360,6 +360,47 @@ describe('automation engine', () => {
     expect((await runs()).at(-1)?.log[0]).toMatchObject({ status: 'skipped_policy', reason: 'workspace_inactive' })
   })
 
+  describe('Instagram refusals (go-live)', () => {
+    const refusing = (method: 'sendPublicCommentReply' | 'sendPrivateReply' | 'sendDirectMessage', code: string) => {
+      providerOverride = { ...createMockProvider(env), [method]: async () => Promise.reject(new ProviderError('refused', code, false)) }
+    }
+
+    it('explains that Meta has not approved messaging yet, and stops without retrying (review focus 2)', async () => {
+      await automation({ publicReply: { enabled: false, variants: [''] } })
+      refusing('sendPrivateReply', 'not_approved')
+      await comment('not.a.tester', 'PRICE')
+      const [run] = await runs()
+      expect(run).toMatchObject({ status: 'failed', error: 'not_approved' })
+      expect(run?.log.find((l) => l.kind === 'private_reply')).toMatchObject({ status: 'failed', reason: 'not_approved' })
+      expect(queued.filter((j) => j.type === 'run.step')).toHaveLength(0)
+    })
+
+    it('treats "already replied privately" as done, not as a failure (review focus 3)', async () => {
+      await automation()
+      refusing('sendPrivateReply', 'already_replied')
+      await comment('second.try', 'PRICE')
+      const [run] = await runs()
+      expect(run?.status).toBe('completed')
+      expect(run?.log.find((l) => l.kind === 'private_reply')).toMatchObject({ status: 'skipped_policy', reason: 'already_replied_privately' })
+    })
+
+    it('skips people Instagram says cannot receive messages', async () => {
+      await automation(gate())
+      await comment('jane_follower', 'PRICE')
+      refusing('sendDirectMessage', 'user_unavailable')
+      await tap('jane_follower', await lastPayload())
+      const [run] = await runs()
+      expect(run?.log.find((l) => l.kind === 'send_message')).toMatchObject({ status: 'skipped_policy', reason: 'user_unavailable' })
+    })
+
+    it('marks the account as needing reconnection when Instagram rejects its access', async () => {
+      await automation()
+      refusing('sendPublicCommentReply', 'token_invalid')
+      await comment('anyone', 'PRICE')
+      expect(await scope.collection('social_accounts').findOne({ _id: account._id })).toMatchObject({ status: 'expired', lastError: 'token_invalid' })
+    })
+  })
+
   it('counts runs on the automation', async () => {
     const id = await automation()
     await comment('a1', 'PRICE')

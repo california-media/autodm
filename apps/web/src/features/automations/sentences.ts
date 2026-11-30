@@ -13,6 +13,12 @@ const REASONS = new Set([
   'expired',
   'automation_deleted',
   'account_disconnected',
+  'not_approved',
+  'token_invalid',
+  'user_unavailable',
+  'policy_block',
+  'rate_limited',
+  'temporary',
 ])
 
 /** "Comments containing PRICE or LINK on any post". */

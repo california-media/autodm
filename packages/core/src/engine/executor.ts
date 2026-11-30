@@ -19,6 +19,13 @@ import { MAX_DELAY_SEC } from '../queue/types.ts'
 
 const LEASE_MS = 60_000
 
+/** Platform refusals that skip one step (with this policy reason) instead of failing the run. */
+const SKIP_REASONS: Record<string, string> = {
+  outside_window: 'outside_messaging_window',
+  already_replied: 'already_replied_privately',
+  user_unavailable: 'user_unavailable',
+}
+
 type Contact = ContactDoc & { optedOut?: boolean }
 type Comment = CommentDoc & { privateReplySentAt?: Date; privateReplyRunId?: ObjectId }
 
@@ -289,6 +296,18 @@ async function sendStep(
     return { kind: 'next', next, log: { status: 'sent', text } }
   } catch (err) {
     if (!(err instanceof ProviderError) || err.retryable) throw err // the queue retries with backoff
+    // Refusals that mean "not for this person, right now": skip the step and carry on.
+    const skip = SKIP_REASONS[err.providerCode]
+    if (skip) {
+      await record('skipped_policy', { reason: skip })
+      return { kind: 'next', next, log: { status: 'skipped_policy', reason: skip, text } }
+    }
+    if (err.providerCode === 'token_invalid') {
+      // Instagram no longer accepts this access: the account page asks the owner to reconnect.
+      await ctx.scope
+        .collection<SocialAccountDoc>('social_accounts')
+        .updateOne({ _id: ctx.account._id, status: 'active' }, { $set: { status: 'expired', lastError: 'token_invalid', updatedAt: ctx.now } })
+    }
     await record('failed', { reason: err.providerCode })
     return { kind: 'fail', reason: err.providerCode, log: { status: 'failed', reason: err.providerCode, text } }
   }
