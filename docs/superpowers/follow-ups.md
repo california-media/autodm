@@ -192,3 +192,12 @@ Each line is the decision, the reason, and what it costs if wrong.
   - it accepts a certificate outside us-east-1;
   - inline `# comments` stay inside values;
   - `META_GRAPH_VERSION` on the deploy line isn't read by the stack.
+
+## Meta "Unified login" (seen in the VOYCELL dashboard, 2026-11-30)
+
+Meta's dashboard says "API setup with Unified login" is the recommended setup and the only one that gets new features. "API setup with Instagram login", which AutoDM uses, "still works, but it's now legacy". No shutdown date is announced.
+
+Unified login is built on Facebook Login for Business. It uses a configuration with Instagram assets, never-expiring system-user tokens and Facebook-login permission names (`instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`).
+
+- **Ruling:** go live on Instagram login (built and tested). After the first live test, read Meta's migration guide and plan the switch. It mainly changes how accounts connect (OAuth, tokens, permission names); the automation engine stays as it is.
+- **Cost if wrong:** a later forced migration, with every account reconnecting once.
