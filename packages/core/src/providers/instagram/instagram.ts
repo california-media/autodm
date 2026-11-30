@@ -102,6 +102,8 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
         config_id: env.META_LOGIN_CONFIG_ID ?? '',
         redirect_uri: redirectUri,
         response_type: 'code',
+        // Meta's dashboard adds this to the configuration's login URL: return a code, not a token.
+        override_default_response_type: 'true',
         state,
       }),
 

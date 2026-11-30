@@ -51,6 +51,8 @@ describe('Instagram Unified Login', () => {
       config_id: 'cfg-1',
       redirect_uri: 'https://api.example.test/cb',
       response_type: 'code',
+      // As in the login URL Meta's dashboard generates for the configuration.
+      override_default_response_type: 'true',
       state: 'S',
     })
   })
