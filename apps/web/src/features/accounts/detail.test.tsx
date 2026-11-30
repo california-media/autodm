@@ -24,6 +24,7 @@ const detail = {
     { id: 'c1', postId: 'mock_post_1', author: { username: 'happy.customer' }, text: 'Love these!', isOwn: false, createdAt: '2026-11-28T11:00:00.000Z' },
   ],
   outbox: [],
+  health: { receiving: 'yes', signup: 'ok', problem: null, lastCommentAt: '2026-11-28T11:00:00.000Z', accessExpiresAt: null },
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const fetchMock = vi.fn<typeof fetch>()
@@ -91,6 +92,40 @@ describe('AccountDetail', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Tap “Send it”' }))
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/practice/messages'))).toHaveLength(2))
+  })
+
+  it('tells a real account what to check when no comments have arrived (go-live)', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({
+        ...detail,
+        practice: false,
+        account: { ...detail.account, provider: 'instagram' },
+        comments: [],
+        health: { receiving: 'not_yet', signup: 'ok', problem: null, lastCommentAt: null, accessExpiresAt: null },
+      }),
+    )
+    await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+    expect(await screen.findByText(en.accountDetail.health.notYet.title)).toBeVisible()
+    expect(screen.getByText(en.accountDetail.health.notYet.checks.live)).toBeVisible()
+    expect(screen.getByText(en.accountDetail.health.notYet.checks.tester)).toBeVisible()
+  })
+
+  it('offers to retry when Instagram refused to send comments (go-live)', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === 'POST'
+        ? json({ signup: 'ok', problem: null })
+        : json({ ...detail, health: { receiving: 'problem', signup: 'failed', problem: 'not_approved', lastCommentAt: null, accessExpiresAt: null } }),
+    )
+    await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+    expect(await screen.findByText(en.accountDetail.health.problems.not_approved)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: en.accountDetail.health.retry }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('https://api.test/v1/w/maya/accounts/a1/resubscribe', expect.objectContaining({ method: 'POST' })))
+  })
+
+  it('shows the platform name instead of a fixed label', async () => {
+    await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+    expect(await screen.findByText(en.accountDetail.platform.mock)).toBeVisible()
   })
 
   it('hides the practice tools for real accounts', async () => {

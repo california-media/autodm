@@ -46,6 +46,20 @@ describe('account page', () => {
   })
 })
 
+describe('account health (go-live)', () => {
+  it('shows the account as connected but with no comments yet, then arriving', async () => {
+    const before = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    expect(before.health).toMatchObject({ signup: 'ok' })
+  })
+
+  it('lets a manager retry the sign-up for comments; other workspaces get 404', async () => {
+    const res = await h.request(`/v1/w/${slugA}/accounts/${accountId}/resubscribe`, { cookie: ana, method: 'POST' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ signup: 'ok', problem: null })
+    expect((await h.request(`/v1/w/${slugB}/accounts/${accountId}/resubscribe`, { cookie: bob, method: 'POST' })).status).toBe(404)
+  })
+})
+
 describe('practice comments', () => {
   it('travel through the real pipeline and appear on the account page', async () => {
     const res = await h.request(`/v1/w/${slugA}/practice/comments`, {
@@ -55,6 +69,7 @@ describe('practice comments', () => {
     expect(res.status).toBe(202)
     await h.drain()
     const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    expect(detail.health.receiving).toBe('yes')
     expect(detail.comments[0]).toMatchObject({ author: { username: 'happy.customer' }, text: 'PRICE please', postId: 'mock_post_1', isOwn: false })
     const db = await h.data.db()
     expect(await db.collection('contacts').countDocuments({ username: 'happy.customer' })).toBe(1)

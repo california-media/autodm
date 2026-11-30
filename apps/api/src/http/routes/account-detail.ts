@@ -1,11 +1,11 @@
-import { findAccount, getAccountDetail } from '@autodm/core/accounts'
+import { findAccount, getAccountDetail, resubscribeAccount } from '@autodm/core/accounts'
 import { NotFoundError } from '@autodm/core/errors'
 import { ingestWebhook } from '@autodm/core/events'
 import { syncPosts } from '@autodm/core/posts'
 import { buildPracticeCommentWebhook } from '@autodm/core/practice'
 import { getProvider } from '@autodm/core/providers'
 import { parseKeyring } from '@autodm/core/security'
-import { practiceCommentSchema } from '@autodm/shared'
+import { practiceCommentSchema, resubscribeResultSchema } from '@autodm/shared'
 import type { AccountDetail } from '@autodm/shared'
 import { Hono } from 'hono'
 import { requireUser } from '../middleware/session.ts'
@@ -29,6 +29,12 @@ export function accountDetailRoutes(deps: AppDeps) {
       const account = await findAccount(tenant.scope, c.req.param('id'))
       const synced = await syncPosts({ data: deps.data, env: deps.env, keyring }, tenant.scope, account._id)
       return c.json({ synced })
+    })
+    .post('/w/:workspace/accounts/:id/resubscribe', user, manager, async (c) => {
+      const tenant = c.get('tenant')
+      const account = await findAccount(tenant.scope, c.req.param('id'))
+      const result = await resubscribeAccount({ data: deps.data, env: deps.env, keyring, logger: c.get('logger') }, tenant.orgId, account._id)
+      return c.json(resubscribeResultSchema.parse(result))
     })
     .post('/w/:workspace/practice/comments', user, member, async (c) => {
       const input = await parseBody(c, practiceCommentSchema)

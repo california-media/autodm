@@ -1,7 +1,7 @@
 import type { DataAccess } from '../data/access.ts'
 import type { ObjectId } from '../db/index.ts'
 import type { Env } from '../env.ts'
-import { ProviderError } from '../errors.ts'
+import { NotFoundError, ProviderError } from '../errors.ts'
 import type { Logger } from '../log.ts'
 import { syncPosts } from '../posts/sync.ts'
 import { getProvider } from '../providers/registry.ts'
@@ -74,4 +74,25 @@ export async function resubscribeMissingWebhooks(deps: SetupDeps): Promise<{ sub
     }
   }
   return result
+}
+
+/** "Try again" on the account page: ask the platform to send this account's comments now. */
+export async function resubscribeAccount(
+  deps: SetupDeps,
+  orgId: ObjectId,
+  accountId: ObjectId,
+): Promise<{ signup: 'ok' | 'failed'; problem: string | null }> {
+  const accounts = deps.data.forOrg(orgId).collection<SocialAccountDoc>('social_accounts')
+  const account = await accounts.findOne({ _id: accountId })
+  if (!account) throw new NotFoundError('Account not found')
+  try {
+    if ((await subscribe(deps, orgId, account)) === 'subscribed') return { signup: 'ok', problem: null }
+  } catch (err) {
+    // Temporary platform trouble: record it so the page shows it; the daily job retries too.
+    const reason = err instanceof ProviderError ? err.providerCode : 'subscribe_failed'
+    await accounts.updateOne({ _id: account._id }, { $set: { webhookSubscribed: false, lastError: reason, updatedAt: new Date() } })
+    return { signup: 'failed', problem: reason }
+  }
+  const after = await accounts.findOne({ _id: account._id }, { projection: { lastError: 1 } })
+  return { signup: 'failed', problem: after?.lastError ?? 'subscribe_failed' }
 }

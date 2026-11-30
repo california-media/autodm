@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button.tsx'
 import { Skeleton } from '../../components/ui/skeleton.tsx'
 import { apiFetch } from '../../lib/api.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { AccountHealth } from './AccountHealth.tsx'
 import { PostTile } from './PostTile.tsx'
 import { PracticeComposer } from './PracticeComposer.tsx'
 
@@ -162,10 +163,12 @@ export function AccountDetail({ slug, accountId, canManage }: { slug: string; ac
           <Avatar name={d.account.username} src={d.account.avatarUrl} className="size-14 text-lg" />
           <div>
             <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">@{d.account.username}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{d.practice ? 'Test Instagram' : 'Instagram'}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t(`accountDetail.platform.${d.account.provider === 'mock' ? 'mock' : 'instagram'}`)}</p>
           </div>
         </div>
       </div>
+
+      <AccountHealth slug={slug} accountId={accountId} health={d.health} practice={d.practice} canManage={canManage} onChanged={refresh} />
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-8">

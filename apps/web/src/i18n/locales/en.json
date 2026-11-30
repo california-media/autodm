@@ -435,6 +435,37 @@
       "followAndTap": "Follow, then tap “{{title}}”",
       "to": "To @{{username}}",
       "tapHint": "Play @{{username}}: tap the button as if you were them."
+    },
+    "platform": {
+      "instagram": "Instagram",
+      "mock": "Practice Instagram account"
+    },
+    "health": {
+      "title": "Comments",
+      "yes": "Comments are arriving",
+      "lastComment": "Last comment {{time}}",
+      "notYet": {
+        "title": "No comments received yet",
+        "practice": "Send a test comment below to check that everything works.",
+        "body": "Comment on one of your posts from another Instagram account. It should appear here within a minute. If it doesn't, check:",
+        "checks": {
+          "live": "Your Meta app is switched to Live in the Meta developer dashboard.",
+          "field": "In the app's webhook settings, the comments and messages fields are ticked.",
+          "tester": "Until Meta approves your app, the comment must come from an Instagram account added to the app as a tester."
+        }
+      },
+      "problem": "Comments aren't reaching AutoDM",
+      "problems": {
+        "access_expired": "Instagram access has ended. Reconnect the account on the Connected accounts page.",
+        "not_approved": "Meta hasn't approved this for your app yet. Until it does, only accounts added as testers work.",
+        "token_invalid": "Instagram no longer accepts AutoDM's access. Reconnect the account.",
+        "rate_limited": "Instagram asked AutoDM to slow down. It tries again automatically.",
+        "signup_failed": "Instagram didn't accept AutoDM's request to receive comments.",
+        "other": "Instagram didn't accept AutoDM's request to receive comments ({{code}})."
+      },
+      "retry": "Try again",
+      "retried": "Instagram accepted the request.",
+      "accessUntil": "Access renews automatically. Current access lasts until {{date}}."
     }
   },
   "automations": {

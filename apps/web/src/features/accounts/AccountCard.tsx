@@ -34,7 +34,7 @@ export function AccountCard({
             <Badge variant={STATUS_VARIANT[account.status]}>{t(`accounts.status.${account.status}`)}</Badge>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {account.provider === 'mock' ? 'Test Instagram' : account.displayName} ·{' '}
+            {account.provider === 'mock' ? t('accountDetail.platform.mock') : account.displayName} ·{' '}
             {t('accounts.connectedOn', { date: formatDate(account.connectedAt) })}
           </p>
         </div>

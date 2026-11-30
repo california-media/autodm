@@ -67,6 +67,19 @@ export const outboxItemSchema = z.object({
   createdAt: z.iso.datetime(),
 })
 
+/** Whether comments are actually arriving for this account, and what's wrong if not. */
+export const accountHealthSchema = z.object({
+  receiving: z.enum(['yes', 'not_yet', 'problem']),
+  signup: z.enum(['ok', 'failed', 'unknown']),
+  /** Plain reason code (access_expired, not_approved, …), or null. */
+  problem: z.string().nullable(),
+  lastCommentAt: z.iso.datetime().nullable(),
+  accessExpiresAt: z.iso.datetime().nullable(),
+})
+export type AccountHealth = z.infer<typeof accountHealthSchema>
+
+export const resubscribeResultSchema = z.object({ signup: z.enum(['ok', 'failed']), problem: z.string().nullable() })
+
 export const accountDetailSchema = z.object({
   account: connectedAccountSchema,
   /** The practice account: test tools are available and sends go to the outbox. */
@@ -74,6 +87,7 @@ export const accountDetailSchema = z.object({
   posts: z.array(postSchema),
   comments: z.array(commentSchema),
   outbox: z.array(outboxItemSchema),
+  health: accountHealthSchema,
 })
 
 export const practiceCommentSchema = z.object({
