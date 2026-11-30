@@ -13,6 +13,8 @@ export interface ConnectedIdentity {
   accessToken: string
   tokenExpiresAt: Date | null
   scopes: string[]
+  /** Who the platform issued the access to (Unified Login: the business-integration system user). */
+  tokenOwnerId?: string
 }
 
 export interface OAuthProvider {
@@ -20,8 +22,10 @@ export interface OAuthProvider {
   name: string
   capabilities(): Capability[]
   authorizationUrl(opts: { state: string; redirectUri: string }): string
-  exchangeCode(opts: { code: string; redirectUri: string }): Promise<ConnectedIdentity>
-  revoke(accessToken: string): Promise<void>
+  /** Every account the person shared during login (Unified Login lets them pick several). */
+  exchangeCode(opts: { code: string; redirectUri: string }): Promise<ConnectedIdentity[]>
+  /** Stop the platform sending this account's events and drop our access, where the platform allows. */
+  revoke(ctx: ProviderContext): Promise<void>
 }
 
 /** A connected account, decrypted, for one call. The practice account also needs where to record sends. */

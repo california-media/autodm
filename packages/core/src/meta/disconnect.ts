@@ -6,7 +6,8 @@ import { randomToken } from '../security/random.ts'
 interface DeletionRequestDoc {
   _id: string
   userId: string
-  status: 'completed'
+  /** not_found: no connected account matched, so nothing was stored (or it was already deleted). */
+  status: 'completed' | 'not_found'
   createdAt: Date
 }
 
@@ -28,7 +29,7 @@ export async function disconnectInstagramUser(
   const found = await db
     .collection<{ _id: ObjectId; orgId: ObjectId; providerAccountId: string }>('social_accounts')
     .find(
-      { provider: 'instagram', $or: [{ providerAccountId: igUserId }, { providerScopedId: igUserId }] },
+      { provider: 'instagram', $or: [{ providerAccountId: igUserId }, { providerScopedId: igUserId }, { providerTokenOwnerId: igUserId }] },
       { projection: { _id: 1, orgId: 1, providerAccountId: 1 } },
     )
     .toArray()
@@ -49,18 +50,18 @@ export async function disconnectInstagramUser(
   return found.length
 }
 
-export async function recordDeletionRequest(deps: Pick<AccountsDeps, 'data'>, igUserId: string): Promise<string> {
+export async function recordDeletionRequest(deps: Pick<AccountsDeps, 'data'>, igUserId: string, found: number): Promise<string> {
   const code = randomToken(16)
   await deps.data
     .system<DeletionRequestDoc>('meta_deletion_requests')
-    .insertOne({ _id: code, userId: igUserId, status: 'completed', createdAt: new Date() })
+    .insertOne({ _id: code, userId: igUserId, status: found > 0 ? 'completed' : 'not_found', createdAt: new Date() })
   return code
 }
 
 export async function deletionRequestStatus(
   deps: Pick<AccountsDeps, 'data'>,
   code: string,
-): Promise<{ code: string; status: 'completed' } | null> {
+): Promise<{ code: string; status: DeletionRequestDoc['status'] } | null> {
   const doc = await deps.data.system<DeletionRequestDoc>('meta_deletion_requests').findOne({ _id: code })
   return doc ? { code: doc._id, status: doc.status } : null
 }

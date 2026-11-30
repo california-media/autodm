@@ -112,6 +112,19 @@ describe('state protection', () => {
   })
 })
 
+describe('connecting several accounts at once (unified review I1)', () => {
+  it('connects every account shared on the login screen', async () => {
+    expect(await connect(ana, slugA, 'shop.one,shop.two')).toBe(`${APP_ORIGIN}/w/${slugA}/accounts?connect=connected`)
+    const names = (await accounts(ana, slugA)).map((a) => a.username)
+    expect(names).toEqual(expect.arrayContaining(['shop.one', 'shop.two']))
+  })
+
+  it('still connects the free ones when one of them belongs to another workspace', async () => {
+    expect(await connect(bob, slugB, 'shop.one,bob.own')).toBe(`${APP_ORIGIN}/w/${slugB}/accounts?connect=connected`)
+    expect((await accounts(bob, slugB)).map((a) => a.username)).toContain('bob.own')
+  })
+})
+
 describe('one workspace per account, one trial per account', () => {
   it('rejects an account already connected to another workspace', async () => {
     expect(await connect(bob, slugB, 'maya.bakes')).toBe(`${APP_ORIGIN}/w/${slugB}/accounts?connect=account_in_use`)

@@ -15,6 +15,8 @@ export type SocialAccountDoc = TenantDoc & {
   providerAccountId: string
   /** Instagram's other id for the same account (app-scoped `id`); used to recognise the account's own activity. */
   providerScopedId?: string
+  /** Who the platform issued the access to (Unified Login system user); matched by Meta's deauthorize/deletion. */
+  providerTokenOwnerId?: string
   username: string
   displayName: string
   avatarUrl: string | null
@@ -78,6 +80,7 @@ export async function completeConnect(
     avatarUrl: identity.avatarUrl,
     scopes: identity.scopes,
     ...(identity.providerScopedId ? { providerScopedId: identity.providerScopedId } : {}),
+    ...(identity.tokenOwnerId ? { providerTokenOwnerId: identity.tokenOwnerId } : {}),
     token: encryptSecret(identity.accessToken, deps.keyring),
     tokenExpiresAt: identity.tokenExpiresAt,
     status: 'active' as const,
@@ -179,7 +182,7 @@ export async function disconnectAccount(
   const provider = deps.provider(doc.provider)
   if (provider) {
     try {
-      await provider.revoke(decryptSecret(doc.token, deps.keyring))
+      await provider.revoke({ providerAccountId: doc.providerAccountId, accessToken: decryptSecret(doc.token, deps.keyring), scope, accountId: doc._id })
     } catch (err) {
       // Best effort: the account is removed here even if the platform didn't confirm.
       deps.logger.warn({ err, provider: doc.provider }, 'revoke failed; removing account anyway')

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { loadEnv } from '../../env.ts'
 import { ProviderError, ValidationError } from '../../errors.ts'
@@ -54,26 +55,46 @@ describe('Instagram Unified Login', () => {
     })
   })
 
-  it('exchanges the code for a never-expiring business token and finds the shared Instagram account', async () => {
+  it('connects every Instagram account shared during login, with profile details and the login owner id (review I1, I2)', async () => {
     const { calls, fetchImpl } = fakeFetch({
       [`GET ${GRAPH}/oauth/access_token`]: { body: { access_token: 'BISU-token', token_type: 'bearer' } },
-      [`GET ${GRAPH}/me/assigned_instagram_accounts`]: {
-        body: { data: [{ id: IG, username: 'maya.bakes', name: 'Maya Bakes', profile_picture_url: 'https://cdn/p.jpg' }] },
-      },
+      [`GET ${GRAPH}/me/assigned_instagram_accounts`]: { body: { data: [{ id: IG, username: 'maya.bakes' }, { id: 'IG2', username: 'maya.cakes' }] } },
+      [`GET ${GRAPH}/${IG}`]: { body: { name: 'Maya Bakes', profile_picture_url: 'https://cdn/p.jpg' } },
+      [`GET ${GRAPH}/IG2`]: { status: 400, body: { error: { message: 'Unsupported field', code: 100 } } },
+      [`GET ${GRAPH}/me`]: { body: { id: 'system-user-1' } },
     })
-    const identity = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'CODE', redirectUri: 'https://api.example.test/cb' })
-    expect(identity).toMatchObject({
+    const identities = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'CODE', redirectUri: 'https://api.example.test/cb' })
+    expect(identities).toHaveLength(2)
+    expect(identities[0]).toMatchObject({
       providerAccountId: IG,
       username: 'maya.bakes',
       displayName: 'Maya Bakes',
       avatarUrl: 'https://cdn/p.jpg',
       accessToken: 'BISU-token',
       tokenExpiresAt: null,
+      tokenOwnerId: 'system-user-1',
       scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
     })
+    // A profile lookup that fails still connects the account, with its username.
+    expect(identities[1]).toMatchObject({ providerAccountId: 'IG2', username: 'maya.cakes', displayName: 'maya.cakes', avatarUrl: null })
     const exchange = new URL(calls[0]?.url ?? '')
     expect(Object.fromEntries(exchange.searchParams)).toMatchObject({ client_id: 'app-1', client_secret: 'meta-secret', code: 'CODE', redirect_uri: 'https://api.example.test/cb' })
-    expect(calls[1]?.url).toContain('access_token=BISU-token')
+    const assigned = new URL(calls.find((c) => c.url.includes('assigned_instagram_accounts'))?.url ?? '')
+    expect(assigned.searchParams.get('fields')).toBe('id,username')
+  })
+
+  it('proves every call with the app secret, as apps with "Require app secret" need (review recommendation)', async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { message_id: 'm' } } })
+    await createInstagramProvider(env, fetchImpl).sendDirectMessage(ctx, 'u', { text: 'Hi' })
+    const url = new URL(calls[0]?.url ?? '')
+    expect(url.searchParams.get('appsecret_proof')).toBe(createHmac('sha256', 'meta-secret').update('BISU-token').digest('hex'))
+  })
+
+  it('stops comment notifications on disconnect (review I3)', async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`DELETE ${GRAPH}/${IG}/subscribed_apps`]: { body: { success: true } } })
+    await createInstagramProvider(env, fetchImpl).revoke(ctx)
+    expect(calls[0]).toMatchObject({ method: 'DELETE' })
+    expect(calls[0]?.url).toContain(`/${IG}/subscribed_apps`)
   })
 
   it('refuses when no Instagram account was shared during login', async () => {
@@ -84,9 +105,9 @@ describe('Instagram Unified Login', () => {
     await expect(createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })).rejects.toBeInstanceOf(ValidationError)
   })
 
-  it('keeps the same access (it never expires), without calling Meta', async () => {
+  it('cannot renew access (it never expires); a renewal attempt waits instead of expiring the account (review M3)', async () => {
     const { calls, fetchImpl } = fakeFetch({})
-    expect(await createInstagramProvider(env, fetchImpl).refreshAccessToken('BISU-token')).toEqual({ accessToken: 'BISU-token', tokenExpiresAt: null })
+    await expect(createInstagramProvider(env, fetchImpl).refreshAccessToken('BISU-token')).rejects.toMatchObject({ providerCode: 'token_not_renewable', retryable: true })
     expect(calls).toEqual([])
   })
 })
@@ -232,6 +253,11 @@ describe('Instagram availability', () => {
   it('is offered once the Meta app is configured', () => {
     expect(providerCatalog(env).providers.find((p) => p.id === 'instagram')).toMatchObject({ available: true, reason: null })
     expect(getProvider(env, 'instagram').id).toBe('instagram')
+  })
+
+  it('is not offered without the login configuration (review M4)', () => {
+    const { META_LOGIN_CONFIG_ID: _omit, ...partial } = env
+    expect(providerCatalog(partial).providers.find((p) => p.id === 'instagram')).toMatchObject({ available: false })
   })
 })
 

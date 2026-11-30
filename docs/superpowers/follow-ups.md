@@ -127,7 +127,7 @@ Each line is the decision, the reason, and what it costs if wrong.
 - Automate the 12-month retention `/privacy` promises: a daily job deleting older comments, contacts and outbox items.
 - Live-test checks:
   - which error a non-tester's private reply really returns (`not_approved`, or "can't receive messages");
-  - that data-deletion and deauthorize requests verify with the Instagram app secret;
+  - that data-deletion and deauthorize requests verify with the Meta app secret (Unified Login);
   - quick-reply buttons in private replies;
   - commenter id equal to messaging id;
   - which id the deauthorize callback carries;
@@ -206,3 +206,26 @@ Unified login is built on Facebook Login for Business. It uses a configuration w
   - `quick_replies` on `graph.facebook.com`;
   - `is_user_follow_business` with a business-integration token;
   - what the deauthorize and data-deletion callbacks carry under Facebook Login for Business (not documented). AutoDM matches by Instagram account id; the client can also remove AutoDM under Business settings → Integrations.
+
+## Unified Login switch: final review, 2026-11-30
+
+### Fixed (each with a test that failed first)
+
+- **I1:** every Instagram account shared on Meta's screen is connected. One that belongs to another workspace doesn't block the rest.
+- **I2:**
+  - the login's system-user id is stored (`providerTokenOwnerId`) and matched by deauthorize and data deletion;
+  - a deletion request that matches nothing is recorded as `not_found`, and the status page says so instead of "deleted".
+- **I3:**
+  - disconnect unsubscribes the account (`DELETE /{ig-user-id}/subscribed_apps`; verify live);
+  - the data-deletion page and the disconnect dialog say where to remove AutoDM (Business settings → Integrations → Connected apps).
+- **I4:** the guide's "golden rule" for VOYCELL: only add, and stop and ask if a field already has a value. The Instagram webhook is expected to be empty. Don't reset the shared app secret, and leave VOYCELL Live.
+- **I5:** decided: the login configuration takes no Facebook Pages and no `pages_show_list` for now. The live test checks whether DMs and taps arrive without them.
+- **M2:** "No Instagram account was chosen" gets its own connect result.
+- **M3:** a renewal attempt on a Unified token is retried (never falsely "refreshed").
+- **M4:** the catalog test checks that Instagram is unavailable without the configuration id.
+- **M1, M5, M7:** fixed stale docs and the template.
+- **Recommendation adopted:** `appsecret_proof` on every Graph call. Profile name and picture are fetched separately, with a fallback, and `assigned_instagram_accounts` asks only for `id,username`.
+
+### Deferred
+
+- **M6:** stored scopes are the requested ones, not the granted ones (nothing reads them yet).

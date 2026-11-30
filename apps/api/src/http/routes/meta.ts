@@ -26,8 +26,8 @@ export function metaRoutes(deps: AppDeps, appSecret: string) {
     .post('/data-deletion', async (c) => {
       const userId = await userFrom(c)
       if (!userId) return invalid(c)
-      await disconnectInstagramUser({ data: deps.data, keyring, logger: c.get('logger') }, userId, 'data_deletion')
-      const code = await recordDeletionRequest({ data: deps.data }, userId)
+      const found = await disconnectInstagramUser({ data: deps.data, keyring, logger: c.get('logger') }, userId, 'data_deletion')
+      const code = await recordDeletionRequest({ data: deps.data }, userId, found)
       return c.json({ url: `${deps.env.APP_ORIGIN}/data-deletion/status?code=${code}`, confirmation_code: code })
     })
     .get('/data-deletion/:code', async (c) => {

@@ -252,7 +252,7 @@
     "canDo": "What this account can do",
     "disconnect": "Disconnect",
     "disconnectTitle": "Disconnect @{{username}}?",
-    "disconnectBody": "Automations on this account will stop. You can connect it again later.",
+    "disconnectBody": "Automations on this account will stop and AutoDM stops receiving its comments. To remove AutoDM's access on Meta's side too, open Meta Business settings → Integrations → Connected apps. You can connect it again later.",
     "disconnectConfirm": "Disconnect account",
     "disconnected": "@{{username}} disconnected.",
     "addTitle": "Add an account",
@@ -267,6 +267,7 @@
     "result": {
       "connected": "Instagram connected.",
       "cancelled": "Connection cancelled.",
+      "no_account": "No Instagram account was chosen. Connect again and tick your Instagram account on Meta's screen.",
       "account_in_use": "This account is already connected to another workspace.",
       "trial_already_used": "This account already used its free trial. Choose a plan to connect it here.",
       "invalid_state": "That link expired. Try connecting again.",

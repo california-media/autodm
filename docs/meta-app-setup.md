@@ -22,7 +22,7 @@ These are things only the business owner can do, because they need your identity
 
 10. **Privacy policy and terms pages.** Stage 2 builds these pages. Meta's review needs their web addresses.
 11. **Meta App Review** for these permissions:
-    - Instagram (Unified Login): `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages` (plus `pages_show_list` if the login configuration includes Facebook Pages)
+    - Instagram (Unified Login): `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`
     - Facebook: `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`, `pages_messaging`
 
     Meta asks for a screen recording of the feature working. The text and recording script are ready in [meta-app-review.md](meta-app-review.md). The Facebook permissions come later, with the Facebook adapter.

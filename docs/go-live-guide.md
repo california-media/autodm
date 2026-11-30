@@ -34,13 +34,21 @@ You'll also need a **second Instagram account** to comment from while testing. A
 AutoDM uses Meta's recommended **"API setup with Unified login"**. You can use an existing app (AutoDM runs in **VOYCELL**) or create a new one: **My Apps** → **Create app** → **Manage messaging & content on Instagram**.
 
 1. **App ID and secret:** in the left menu, **App settings** → **Basic**. Copy the **App ID** and **App secret** (click Show). With Unified login these are the right ones, not the legacy "Instagram app ID".
+   - ⚠️ **Never press "Reset" on the App secret of a shared app like VOYCELL.** It would break VOYCELL's WhatsApp and lead ads until VOYCELL is updated too.
 2. **Login configuration:** in the Instagram use case, choose **API setup with Unified login** → **1. Configure your app** → **Create new configuration**:
    - Login variation: **General**.
    - Access token expiration: **Never**.
-   - Assets: **Instagram account**. If your Instagram is linked to a Facebook Page, include the Page too, because Meta may otherwise not deliver DMs and button taps.
-   - Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, plus `pages_show_list` if you included a Page.
+   - Assets: **Instagram account** only. Don't add Facebook Pages; the first live test tells us whether DMs and button taps arrive without them.
+   - Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`.
    - Save it and copy its **Configuration ID**.
-3. **Put the values in yourself.** Add the App ID, App secret and Configuration ID to the settings file (`.env.local` for the test on this computer, `.env.production` for the live site). Your developer shows you where. Don't paste the secret into chat or email.
+3. **Put the values in yourself.** Add these four lines to the settings file (`.env.local` for the test on this computer, `.env.production` for the live site). Your developer shows you where. Don't paste the secret into chat or email.
+   ```
+   META_APP_ID=the App ID
+   META_APP_SECRET=the App secret
+   META_LOGIN_CONFIG_ID=the Configuration ID
+   META_WEBHOOK_VERIFY_TOKEN=any long random text you make up
+   ```
+   All four are needed together, or AutoDM won't start.
 
 People who connect log in **with Instagram or Facebook**. They need a professional Instagram account and a Meta **business portfolio**; the login screen can create one. A Facebook Page isn't needed.
 
@@ -76,13 +84,15 @@ Your developer then:
 
 In the Instagram use case:
 
+**Golden rule for a shared app like VOYCELL:** only **add**. If a field you're told to fill already has a value, don't change it. Stop and tell your developer; changing it can break VOYCELL.
+
 - **API setup with Unified login** → **Register a new redirect URL**: `https://api.yourdomain.com/v1/oauth/instagram/callback`. Add it next to any existing ones; don't remove those.
-- **Webhooks** (left menu, the **Instagram** object):
+- **Webhooks** (left menu, the **Instagram** object). VOYCELL doesn't use Instagram today, so this should be empty. If a Callback URL is already there, **stop and ask**:
   - Callback URL: `https://api.yourdomain.com/webhooks/instagram`
   - Verify token: the value your developer gives you
   - Click **Verify and save**, then switch on the fields **comments**, **messages** and **messaging_postbacks**
 
-**App settings** → **Basic**. If the app already has these set for another product (as VOYCELL does), keep those values, and make sure that privacy policy also covers AutoDM:
+**App settings** → **Basic**. Same golden rule: fill only fields that are empty, and tell your developer about any that already have a value. VOYCELL's privacy and terms links stay as they are, and VOYCELL's privacy policy must also describe AutoDM before App Review.
 
 - Privacy policy URL: `https://app.yourdomain.com/privacy`
 - Terms of service URL: `https://app.yourdomain.com/terms`
@@ -90,7 +100,7 @@ In the Instagram use case:
 - Deauthorize callback URL (if your dashboard shows one): `https://api.yourdomain.com/meta/deauthorize`
 - App icon (1024×1024) and category ("Business and pages" or similar)
 
-Then switch the app from **Development** to **Live** (a toggle at the top of the dashboard, or a **Publish** button in newer dashboards). Meta only sends comment notifications to Live apps. Going Live doesn't need App Review (see the open question at the top).
+Then make sure the app is **Live** (a toggle at the top of the dashboard, or a **Publish** button in newer dashboards). Meta only sends comment notifications to Live apps. **VOYCELL is probably already Live** because customers use it; if so, leave it. Going Live doesn't need App Review (see the open question at the top).
 
 ### 6. Try it (10 minutes)
 
@@ -135,7 +145,6 @@ Once stage 1 works and Business Verification is approved, submit App Review in t
 - `instagram_basic`
 - `instagram_manage_comments`
 - `instagram_manage_messages`
-- `pages_show_list` (only if your configuration includes a Facebook Page)
 
 Ask for **Advanced Access** for each. Everything Meta asks for (the text for each permission, the screen recording script and the test login) is prepared in **[meta-app-review.md](meta-app-review.md)**: copy, paste and record.
 

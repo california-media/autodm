@@ -24,10 +24,16 @@ describe('mock Instagram provider', () => {
   })
 
   it('exchanges a practice code for an identity with a token', async () => {
-    const id = await mock.exchangeCode({ code: 'mock_maya.bakes', redirectUri: 'x' })
+    const [id] = await mock.exchangeCode({ code: 'mock_maya.bakes', redirectUri: 'x' })
+    if (!id) throw new Error('no identity')
     expect(id).toMatchObject({ providerAccountId: 'mock:maya.bakes', username: 'maya.bakes' })
     expect(id.accessToken.length).toBeGreaterThan(20)
     expect(id.tokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 59 * 86_400_000)
+  })
+
+  it("connects several practice accounts at once, like sharing several on Meta's screen (review I1)", async () => {
+    const ids = await mock.exchangeCode({ code: 'mock_one.acct,two.acct', redirectUri: 'x' })
+    expect(ids.map((i) => i.username)).toEqual(['one.acct', 'two.acct'])
   })
 
   it('rejects malformed codes', async () => {

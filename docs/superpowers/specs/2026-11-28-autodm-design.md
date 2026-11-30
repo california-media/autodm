@@ -320,6 +320,8 @@ Notes
 - **Rule**: matrix cells marked 🔍 are confirmed against current official docs at the start of that provider's phase, and `docs/capability-matrix.md` is updated with links.
 
 ### 9.3 Meta app requirements
+
+> **[override 2026-11-30]** Instagram uses **Instagram API with Unified Login** (Facebook Login for Business with a configuration, `graph.facebook.com`, permissions `instagram_basic` / `instagram_manage_comments` / `instagram_manage_messages`). Meta now marks Instagram Login as legacy. The `instagram_business_*` names below are the legacy equivalents. See docs/superpowers/plans/2026-11-30-unified-login.md.
 - One Meta app with **Instagram API with Instagram Login** + **Facebook Login for Business** + Webhooks + Messenger.
 - Scopes (least privilege): IG `instagram_business_basic`, `instagram_business_manage_comments`, `instagram_business_manage_messages`. FB `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`, `pages_messaging`.
 - Required endpoints (on `api.<domain>`): webhook verify/receive, **deauthorize callback**, **data deletion callback** (returns a status URL + confirmation code). Privacy policy + terms pages on `app.<domain>`.

@@ -21,10 +21,14 @@ export function DataDeletionPage() {
       <section>
         <h2>If someone else&apos;s AutoDM messaged you, or you connected Instagram</h2>
         <ul>
-          <li>On Instagram, open Settings, then Website permissions or Apps and websites, and remove AutoDM.</li>
           <li>
-            Instagram tells us automatically. We disconnect the account and delete its data, and Instagram shows you a
-            confirmation code you can check with us.
+            If you connected your Instagram to AutoDM: in Meta Business settings, open Integrations, then Connected apps, and
+            remove the app you connected (it may show under the name VOYCELL). You can also remove it on Instagram under
+            Settings, then Apps and websites, if it&apos;s listed there.
+          </li>
+          <li>
+            When Meta tells us, we disconnect the account and delete its data, and Meta shows you a confirmation code you can
+            check with us.
           </li>
           <li>
             You can also email <a className="font-medium text-primary hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{' '}

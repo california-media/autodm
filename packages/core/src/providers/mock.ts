@@ -64,18 +64,19 @@ export function createMockProvider(env: MockEnv): SocialProvider {
       url.searchParams.set('redirect_uri', redirectUri)
       return url.toString()
     },
+    // `mock_a,b` shares several practice accounts at once, like ticking several on Meta's screen.
     exchangeCode: async ({ code }) => {
-      const username = CODE.exec(code)?.[1]
-      if (!username) throw new ValidationError('That practice code is not valid')
-      return {
+      const usernames = code.startsWith('mock_') ? code.slice(5).split(',') : []
+      if (usernames.length === 0 || usernames.some((u) => !CODE.test(`mock_${u}`))) throw new ValidationError('That practice code is not valid')
+      return usernames.map((username) => ({
         providerAccountId: `mock:${username}`,
         username,
         displayName: username,
         avatarUrl: null,
         accessToken: randomToken(),
         tokenExpiresAt: new Date(Date.now() + 60 * DAY_MS),
-        scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
-      }
+        scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
+      }))
     },
     revoke: async () => {},
     refreshAccessToken: async () => ({ accessToken: randomToken(), tokenExpiresAt: new Date(Date.now() + 60 * DAY_MS) }),

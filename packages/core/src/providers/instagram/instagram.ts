@@ -1,8 +1,9 @@
+import { createHmac } from 'node:crypto'
 import type { Env } from '../../env.ts'
-import { ValidationError } from '../../errors.ts'
+import { ProviderError, ValidationError } from '../../errors.ts'
 import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
 import { verifyHubSignature } from '../signature.ts'
-import type { OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from '../types.ts'
+import type { ConnectedIdentity, OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from '../types.ts'
 import { graphRequest, withQuery } from './graph.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
 
@@ -22,6 +23,9 @@ interface TokenResponse {
 interface AssignedAccount {
   id?: string | number
   username?: string
+}
+
+interface Profile {
   name?: string
   profile_picture_url?: string
 }
@@ -74,9 +78,14 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
   const graph = `https://graph.facebook.com/${env.META_GRAPH_VERSION}`
   const expiresAt = (seconds: number | undefined) => (seconds ? new Date(Date.now() + seconds * 1000) : null)
   const account = (ctx: ProviderContext) => encodeURIComponent(ctx.providerAccountId)
+  // appsecret_proof on every call: required when the Meta app has "Require app secret" on, harmless otherwise.
+  const auth = (accessToken: string) => ({
+    access_token: accessToken,
+    appsecret_proof: createHmac('sha256', appSecret).update(accessToken).digest('hex'),
+  })
 
   const post = <T>(path: string, ctx: ProviderContext, body: Record<string, unknown>, form = false) =>
-    graphRequest<T>(fetchImpl, withQuery(`${graph}${path}`, { access_token: ctx.accessToken }), {
+    graphRequest<T>(fetchImpl, withQuery(`${graph}${path}`, auth(ctx.accessToken)), {
       method: 'POST',
       headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
       body: form ? formEncode(body) : JSON.stringify(body),
@@ -102,43 +111,60 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
         withQuery(`${graph}/oauth/access_token`, { client_id: appId, client_secret: appSecret, code, redirect_uri: redirectUri }),
       )
       if (!token.access_token) throw new ValidationError('Meta did not return an access key', { reason: 'instagram_token' })
+      const key = auth(token.access_token)
       // The token belongs to the client's business; it lists the Instagram accounts they chose to share.
       const assigned = await graphRequest<{ data?: AssignedAccount[] }>(
         fetchImpl,
-        withQuery(`${graph}/me/assigned_instagram_accounts`, {
-          fields: 'id,username,name,profile_picture_url',
-          access_token: token.access_token,
-        }),
+        withQuery(`${graph}/me/assigned_instagram_accounts`, { fields: 'id,username', ...key }),
       )
-      const first = (assigned.data ?? []).find((a) => a.id !== undefined && a.id !== null && String(a.id) !== '')
-      if (!first) {
+      const accounts = (assigned.data ?? []).filter((a) => a.id !== undefined && a.id !== null && String(a.id) !== '')
+      if (accounts.length === 0) {
         throw new ValidationError('No Instagram account was shared during login', { reason: 'instagram_no_account' })
       }
-      const username = first.username ?? ''
-      return {
-        providerAccountId: String(first.id),
-        username,
-        displayName: first.name ?? username,
-        avatarUrl: first.profile_picture_url ?? null,
-        accessToken: token.access_token,
-        tokenExpiresAt: expiresAt(token.expires_in),
-        scopes: [...INSTAGRAM_SCOPES],
+      // Who the access was issued to, so Meta's deauthorize / deletion requests can find these accounts.
+      const owner = await graphRequest<{ id?: string }>(fetchImpl, withQuery(`${graph}/me`, { fields: 'id', ...key })).catch(() => ({ id: undefined }))
+      const identities: ConnectedIdentity[] = []
+      for (const a of accounts) {
+        const id = String(a.id)
+        const username = a.username ?? ''
+        // Name and picture are nice to have: a refused lookup still connects the account.
+        const profile = await graphRequest<Profile>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(id)}`, { fields: 'name,profile_picture_url', ...key }),
+        ).catch((): Profile => ({}))
+        identities.push({
+          providerAccountId: id,
+          username,
+          displayName: profile.name ?? username,
+          avatarUrl: profile.profile_picture_url ?? null,
+          accessToken: token.access_token,
+          tokenExpiresAt: expiresAt(token.expires_in),
+          scopes: [...INSTAGRAM_SCOPES],
+          ...(owner.id ? { tokenOwnerId: String(owner.id) } : {}),
+        })
       }
+      return identities
     },
 
-    // Unified Login tokens don't expire (the configuration's default), so there is nothing to renew.
-    refreshAccessToken: async (accessToken) => ({ accessToken, tokenExpiresAt: null }),
+    // The configuration issues access that never expires and offers no renewal for it. If a
+    // configuration was set to expire by mistake, don't pretend to renew: retry later (the account
+    // keeps working until Meta refuses the key, then the page asks to reconnect).
+    refreshAccessToken: async () => {
+      throw new ProviderError('Unified Login access cannot be renewed; set the login configuration to never expire', 'token_not_renewable', true)
+    },
 
-    // There is no API to revoke a business integration: the client removes AutoDM in their Business
-    // settings (Integrations → Connected apps). Disconnecting here deletes our copy of the key.
-    revoke: async () => {},
+    // Stop this account's events reaching AutoDM. Removing the integration itself happens in the
+    // client's Business settings (Integrations → Connected apps); there is no API for it.
+    revoke: async (ctx) => {
+      await graphRequest(fetchImpl, withQuery(`${graph}/${account(ctx)}/subscribed_apps`, auth(ctx.accessToken)), { method: 'DELETE' })
+    },
 
     subscribeToWebhooks: async (ctx) => {
       await graphRequest(
         fetchImpl,
         withQuery(`${graph}/${account(ctx)}/subscribed_apps`, {
           subscribed_fields: 'comments,messages,messaging_postbacks',
-          access_token: ctx.accessToken,
+          ...auth(ctx.accessToken),
         }),
         { method: 'POST' },
       )
@@ -150,7 +176,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
         withQuery(`${graph}/${account(ctx)}/media`, {
           fields: 'id,caption,media_product_type,media_type,permalink,thumbnail_url,media_url,timestamp',
           limit: opts.limit ?? 25,
-          access_token: ctx.accessToken,
+          ...auth(ctx.accessToken),
         }),
       )
       return (res.data ?? []).map((m) => ({
@@ -185,7 +211,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       try {
         const res = await graphRequest<{ is_user_follow_business?: boolean }>(
           fetchImpl,
-          withQuery(`${graph}/${encodeURIComponent(userId)}`, { fields: 'is_user_follow_business', access_token: ctx.accessToken }),
+          withQuery(`${graph}/${encodeURIComponent(userId)}`, { fields: 'is_user_follow_business', ...auth(ctx.accessToken) }),
         )
         if (res.is_user_follow_business === true) return 'following'
         if (res.is_user_follow_business === false) return 'not_following'

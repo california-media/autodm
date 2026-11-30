@@ -12,6 +12,14 @@ import { requireMember } from '../middleware/tenant.ts'
 import type { AppDeps, AppEnv } from '../types.ts'
 import { parseBody } from '../validate.ts'
 
+/** What the owner is told when connecting fails. */
+export function connectResultFor(err: unknown): ConnectResult {
+  if (isAppError(err) && (err.code === 'account_in_use' || err.code === 'trial_already_used')) return err.code
+  const reason = isAppError(err) ? (err.details as { reason?: string } | undefined)?.reason : undefined
+  if (reason === 'instagram_no_account') return 'no_account'
+  return 'failed'
+}
+
 export function accountRoutes(deps: AppDeps) {
   const keyring = parseKeyring(deps.env.TOKEN_ENCRYPTION_KEYS)
   const user = requireUser(deps.auth)
@@ -70,21 +78,34 @@ export function accountRoutes(deps: AppDeps) {
       const toAccounts = (result: ConnectResult) => c.redirect(`${app}/w/${org.slug}/accounts?connect=${result}`, 302)
       if (c.req.query('error')) return toAccounts('cancelled')
 
+      let identities
       try {
         const provider = getProvider(deps.env, state.provider)
-        const identity = await provider.exchangeCode({ code: c.req.query('code') ?? '', redirectUri: callbackUrl(state.provider) })
-        const { accountId } = await completeConnect(
-          { data: deps.data, keyring, logger: c.get('logger') },
-          { orgId: org._id, userId: session.user.id, provider: state.provider, identity, enforceTrial: deps.env.BILLING_ENABLED },
-        )
-        await deps.queue
-          .enqueue({ type: 'account.setup', payload: { orgId: org._id.toHexString(), accountId } })
-          .catch((err: unknown) => c.get('logger').warn({ err }, 'could not queue account setup'))
-        return toAccounts('connected')
+        identities = await provider.exchangeCode({ code: c.req.query('code') ?? '', redirectUri: callbackUrl(state.provider) })
       } catch (err) {
-        if (isAppError(err) && (err.code === 'account_in_use' || err.code === 'trial_already_used')) return toAccounts(err.code)
-        c.get('logger').error({ err, provider: state.provider }, 'account connection failed')
-        return toAccounts('failed')
+        const result = connectResultFor(err)
+        if (result === 'failed') c.get('logger').error({ err, provider: state.provider }, 'account connection failed')
+        return toAccounts(result)
       }
+      // Connect every account the person shared; one that belongs elsewhere doesn't block the others.
+      let connected = 0
+      let firstRefusal: ConnectResult | null = null
+      for (const identity of identities) {
+        try {
+          const { accountId } = await completeConnect(
+            { data: deps.data, keyring, logger: c.get('logger') },
+            { orgId: org._id, userId: session.user.id, provider: state.provider, identity, enforceTrial: deps.env.BILLING_ENABLED },
+          )
+          connected++
+          await deps.queue
+            .enqueue({ type: 'account.setup', payload: { orgId: org._id.toHexString(), accountId } })
+            .catch((err: unknown) => c.get('logger').warn({ err }, 'could not queue account setup'))
+        } catch (err) {
+          const result = connectResultFor(err)
+          if (result === 'failed') c.get('logger').error({ err, provider: state.provider }, 'account connection failed')
+          firstRefusal ??= result
+        }
+      }
+      return toAccounts(connected > 0 ? 'connected' : (firstRefusal ?? 'failed'))
     })
 }

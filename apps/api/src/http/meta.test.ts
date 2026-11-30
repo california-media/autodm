@@ -85,6 +85,22 @@ describe('Meta callbacks', () => {
     expect(await db.collection('webhook_events').countDocuments({ accountProviderId: IG_USER })).toBe(0)
   })
 
+  it('says honestly when a deletion request matches no connected account (unified review I2)', async () => {
+    const res = await h.app.request('/meta/data-deletion', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: 'nobody-we-know' })))
+    const body = (await res.json()) as { confirmation_code: string }
+    const status = await h.app.request(`/meta/data-deletion/${body.confirmation_code}`)
+    expect(await status.json()).toEqual({ code: body.confirmation_code, status: 'not_found' })
+  })
+
+  it('finds the account by the id of whoever logged in for it (unified review I2)', async () => {
+    const orgId = new ObjectId()
+    await seedInstagramAccount(orgId)
+    const db = await h.data.db()
+    await db.collection('social_accounts').updateOne({ orgId }, { $set: { providerTokenOwnerId: 'owner-555' } })
+    await h.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: 'owner-555' })))
+    expect(await db.collection('social_accounts').countDocuments({ orgId })).toBe(0)
+  })
+
   it('finds the account by its app-scoped id too (final review #4)', async () => {
     const orgId = new ObjectId()
     await seedInstagramAccount(orgId)

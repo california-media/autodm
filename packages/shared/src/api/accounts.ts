@@ -25,6 +25,7 @@ export const connectStartResponseSchema = z.object({ url: z.url() })
 export const CONNECT_RESULTS = [
   'connected',
   'cancelled',
+  'no_account',
   'account_in_use',
   'trial_already_used',
   'invalid_state',

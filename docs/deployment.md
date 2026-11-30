@@ -65,13 +65,13 @@ Then:
 
 ## Meta developer dashboard settings
 
-AutoDM uses **Instagram API with Unified Login** (Facebook Login for Business with a configuration). Put **all four** of `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` and `META_LOGIN_CONFIG_ID` in SSM under the stage prefix: the API refuses to start with only some of them, and the CDK stack does not set any of them.
+AutoDM uses **Instagram API with Unified Login** (Facebook Login for Business with a configuration). In a shared Meta app (VOYCELL), **only add**: never overwrite an existing webhook callback, data-deletion URL, privacy URL, or the app secret. Put **all four** of `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` and `META_LOGIN_CONFIG_ID` in SSM under the stage prefix: the API refuses to start with only some of them, and the CDK stack does not set any of them.
 
 `META_APP_ID` and `META_APP_SECRET` are the **Meta app** ID and secret (App settings → Basic), not the legacy "Instagram app ID".
 
 | Setting | Value |
 |---|---|
-| Instagram use case → API setup with Unified login → Configure your app → **Create new configuration** | Token expiration **Never**. Assets: the Instagram account, and its linked Facebook Page if it has one. Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, plus `pages_show_list` when a Page is linked. The configuration ID goes in `META_LOGIN_CONFIG_ID`. |
+| Instagram use case → API setup with Unified login → Configure your app → **Create new configuration** | Token expiration **Never**. Assets: the Instagram account only (no Pages, until the live test shows whether DMs arrive without them). Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`. The configuration ID goes in `META_LOGIN_CONFIG_ID`. |
 | Same page → Register a new redirect URL | `https://api.<domain>/v1/oauth/instagram/callback` |
 | Webhooks (Instagram object) → Callback URL | `https://api.<domain>/webhooks/instagram` |
 | Webhooks → Verify token | the value of `META_WEBHOOK_VERIFY_TOKEN` |
