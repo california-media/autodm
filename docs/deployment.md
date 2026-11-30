@@ -65,14 +65,15 @@ Then:
 
 ## Meta developer dashboard settings
 
-Use these once the API has its domain (`api.<domain>`). Put **all three** of `META_APP_ID`, `META_APP_SECRET` and `META_WEBHOOK_VERIFY_TOKEN` in SSM under the stage prefix: the API refuses to start with only some of them, and the CDK stack does not set any of them.
+AutoDM uses **Instagram API with Unified Login** (Facebook Login for Business with a configuration). Put **all four** of `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` and `META_LOGIN_CONFIG_ID` in SSM under the stage prefix: the API refuses to start with only some of them, and the CDK stack does not set any of them.
 
-`META_APP_ID` and `META_APP_SECRET` are the **Instagram app ID and Instagram app secret** shown under Instagram → API setup with Instagram login. They are different from the Meta app ID and secret under Settings → Basic, and the Instagram login flow rejects the Meta ones.
+`META_APP_ID` and `META_APP_SECRET` are the **Meta app** ID and secret (App settings → Basic), not the legacy "Instagram app ID".
 
 | Setting | Value |
 |---|---|
-| Instagram → API setup with Instagram login → OAuth redirect URI | `https://api.<domain>/v1/oauth/instagram/callback` |
-| Webhooks → Instagram → Callback URL | `https://api.<domain>/webhooks/instagram` |
+| Instagram use case → API setup with Unified login → Configure your app → **Create new configuration** | Token expiration **Never**. Assets: the Instagram account, and its linked Facebook Page if it has one. Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, plus `pages_show_list` when a Page is linked. The configuration ID goes in `META_LOGIN_CONFIG_ID`. |
+| Same page → Register a new redirect URL | `https://api.<domain>/v1/oauth/instagram/callback` |
+| Webhooks (Instagram object) → Callback URL | `https://api.<domain>/webhooks/instagram` |
 | Webhooks → Verify token | the value of `META_WEBHOOK_VERIFY_TOKEN` |
 | Webhooks → Fields to subscribe | `comments`, `messages`, `messaging_postbacks` |
 | Deauthorize callback URL | `https://api.<domain>/meta/deauthorize` |
@@ -80,7 +81,10 @@ Use these once the API has its domain (`api.<domain>`). Put **all three** of `ME
 | Privacy policy URL | `https://app.<domain>/privacy` |
 | Terms of service URL | `https://app.<domain>/terms` |
 
-During the spike, also confirm that a real comment arrives (Connected accounts → open the account → Recent comments), that the account shows as receiving events (`webhookSubscribed: true` on its `social_accounts` record), and which of the account's two ids (`providerAccountId` = `user_id`, `providerScopedId` = `id`) the deauthorize `user_id` carries. Both are matched, so either works.
+During the first live test, also confirm:
+- a real comment arrives and the account page says "Comments are arriving";
+- a DM or button tap arrives. Meta notes that accounts whose linked Facebook Page wasn't shared may not deliver `messages` webhooks.
+- which id the deauthorize and data-deletion requests carry. With Facebook Login for Business this isn't documented, and AutoDM matches by Instagram account id.
 
 ## Deploy the website (Hostinger)
 

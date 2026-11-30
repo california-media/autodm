@@ -6,7 +6,7 @@ import type { Harness } from '../testing/harness.ts'
 
 let h: Harness
 beforeAll(async () => {
-  h = await createHarness({ META_APP_ID: '1', META_APP_SECRET: 'meta-secret', META_WEBHOOK_VERIFY_TOKEN: 'verify-me' })
+  h = await createHarness({ META_APP_ID: '1', META_APP_SECRET: 'meta-secret', META_WEBHOOK_VERIFY_TOKEN: 'verify-me', META_LOGIN_CONFIG_ID: 'cfg' })
 })
 afterAll(closeMongo)
 

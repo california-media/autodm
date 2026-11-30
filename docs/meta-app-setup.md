@@ -7,7 +7,7 @@ These are things only the business owner can do, because they need your identity
 ## Start now (longest wait first)
 
 1. **Meta Business Verification.** In Meta Business Settings → Security Center, verify your business with your company documents. Meta needs this before AutoDM can work for anyone other than you. It can take days to weeks.
-2. **Create the Meta developer app.** At developers.facebook.com, create an app of type "Business". Add the products **Instagram** (choose "API setup with Instagram login"), **Facebook Login for Business**, **Messenger** and **Webhooks**. Add your own Instagram account as a tester so you can try everything before Meta's review.
+2. **Create the Meta developer app.** At developers.facebook.com, create an app of type "Business". Choose the use case **Manage messaging & content on Instagram** and set it up with **API setup with Unified login** (see [go-live-guide.md](go-live-guide.md), step 2). Add your own Instagram account as a tester so you can try everything before Meta's review.
 3. **Switch your Instagram to a Business or Creator account** if it isn't already: Instagram app → Settings → Account type and tools. Personal accounts can't be automated.
 4. **A domain you control,** with access to its DNS settings. You'll add two addresses: `app.yourdomain.com` (website) and `api.yourdomain.com` (backend).
 5. **AWS account.** Sign up at aws.amazon.com. Then:
@@ -22,7 +22,7 @@ These are things only the business owner can do, because they need your identity
 
 10. **Privacy policy and terms pages.** Stage 2 builds these pages. Meta's review needs their web addresses.
 11. **Meta App Review** for these permissions:
-    - Instagram: `instagram_business_basic`, `instagram_business_manage_comments`, `instagram_business_manage_messages`
+    - Instagram (Unified Login): `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages` (plus `pages_show_list` if the login configuration includes Facebook Pages)
     - Facebook: `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`, `pages_messaging`
 
     Meta asks for a screen recording of the feature working. The text and recording script are ready in [meta-app-review.md](meta-app-review.md). The Facebook permissions come later, with the Facebook adapter.

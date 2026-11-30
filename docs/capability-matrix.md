@@ -4,7 +4,7 @@ What each platform's **official** API allows. The product shows unsupported feat
 
 Legend: ✅ official and available · ⚠️ restricted (approval, paid, regional or conditional) · ❌ not available via official API · 🔍 to verify at the start of that provider's phase.
 
-| Capability | Instagram (Instagram Login) | Facebook Page / Messenger | WhatsApp Cloud API | YouTube Data API | TikTok | LinkedIn | X |
+| Capability | Instagram (Unified Login) | Facebook Page / Messenger | WhatsApp Cloud API | YouTube Data API | TikTok | LinkedIn | X |
 |---|---|---|---|---|---|---|---|
 | OAuth connect | ✅ | ✅ | ⚠️ Embedded Signup needs Tech Provider onboarding | ✅ Google OAuth | ⚠️ partner approval 🔍 | ⚠️ Community Management API approval | ⚠️ paid tier |
 | List posts/videos | ✅ | ✅ | ❌ n/a | ✅ | ⚠️ 🔍 | ⚠️ organization pages only | ⚠️ |
@@ -22,6 +22,7 @@ Legend: ✅ official and available · ⚠️ restricted (approval, paid, regiona
 
 - **Instagram rate limits.** Meta publishes per-account limits on its messaging rate-limit page. Secondary sources cite about 750 private replies per hour per account and about 100 text sends per second; "200 DMs per hour" is not an official Meta figure. Confirm the numbers in Phase 3 and record them below. The engine queues anything over the limit and never drops it.
 - **YouTube quota.** The default is 10,000 units per day per Google Cloud project, shared by all customers. At 50 units per reply that is roughly 200 replies a day platform-wide until Google approves an increase.
+- **Login (2026-11-30).** AutoDM uses **Instagram API with Unified Login**: Facebook Login for Business with a configuration, `graph.facebook.com`, and never-expiring business-integration tokens. Meta calls "Instagram API with Instagram Login" legacy, and new apps can't set it up. Sources: [migration guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide), [Unified Login authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [private replies](https://developers.facebook.com/documentation/instagram-platform/private-replies).
 - **Access stages (checked 2026-11-30).**
   - Before App Review (Standard Access), the Instagram API only works with Instagram accounts that have a role on the Meta app (testers).
   - Private replies and messages to ordinary commenters need **Advanced Access**, which requires App Review and Business Verification.

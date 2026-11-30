@@ -113,10 +113,12 @@ describe('loadEnv', () => {
   })
 
   it('takes the Meta app settings all together or not at all', () => {
-    expect(loadEnv(base).META_GRAPH_VERSION).toBe('v24.0')
+    expect(loadEnv(base).META_GRAPH_VERSION).toBe('v27.0')
     expect(() => loadEnv({ ...base, META_APP_ID: '1' })).toThrow(/META_APP_SECRET/)
-    const meta = { META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v' }
+    const meta = { META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v', META_LOGIN_CONFIG_ID: 'cfg' }
     expect(loadEnv({ ...base, ...meta }).META_APP_ID).toBe('1')
+    // Unified Login needs the login configuration too (all four Meta values or none).
+    expect(() => loadEnv({ ...base, META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v' })).toThrow(/META_LOGIN_CONFIG_ID/)
   })
 
   it('requires SMTP settings for the smtp driver and Google credentials in pairs', () => {

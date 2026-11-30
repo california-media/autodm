@@ -19,10 +19,10 @@ const PLANNED: Catalog = [
 
 type ProviderEnv = Pick<
   Env,
-  'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET' | 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION'
+  'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET' | 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION' | 'META_LOGIN_CONFIG_ID'
 >
 
-const instagramReady = (env: ProviderEnv) => Boolean(env.META_APP_ID && env.META_APP_SECRET)
+const instagramReady = (env: ProviderEnv) => Boolean(env.META_APP_ID && env.META_APP_SECRET && env.META_LOGIN_CONFIG_ID)
 
 export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   const mock: Catalog = env.ENABLE_MOCK_PROVIDER

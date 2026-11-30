@@ -6,30 +6,24 @@ import type { OutboundMessage, ProviderContext, ProviderPost, SocialProvider } f
 import { graphRequest, withQuery } from './graph.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
 
-export const INSTAGRAM_SCOPES = [
-  'instagram_business_basic',
-  'instagram_business_manage_comments',
-  'instagram_business_manage_messages',
-]
+/**
+ * Permissions the Unified Login configuration must grant. They are chosen in the Meta dashboard's
+ * configuration, not requested in the login URL.
+ */
+export const INSTAGRAM_SCOPES = ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages']
 
-type InstagramEnv = Pick<Env, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION'>
+type InstagramEnv = Pick<Env, 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION' | 'META_LOGIN_CONFIG_ID'>
 
 interface TokenResponse {
   access_token: string
   expires_in?: number
-  permissions?: string | string[]
 }
 
-/** The code exchange may answer `{access_token, …}` or `{data: [{access_token, …}]}`; accept both. */
-type ShortTokenResponse = TokenResponse | { data: TokenResponse[] }
-
-interface MeResponse {
+interface AssignedAccount {
   id?: string | number
-  user_id?: string | number
   username?: string
   name?: string
   profile_picture_url?: string
-  account_type?: string
 }
 
 interface MediaItem {
@@ -41,20 +35,6 @@ interface MediaItem {
   thumbnail_url?: string
   media_url?: string
   timestamp?: string
-}
-
-const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
-
-function unwrapToken(res: ShortTokenResponse): TokenResponse {
-  const token = 'data' in res ? res.data[0] : res
-  if (!token?.access_token) throw new ValidationError('Instagram did not return an access key', { reason: 'instagram_token' })
-  return token
-}
-
-function grantedScopes(permissions: TokenResponse['permissions']): string[] {
-  const list = Array.isArray(permissions) ? permissions : (permissions ?? '').split(',')
-  const granted = list.map((p) => p.trim()).filter(Boolean)
-  return granted.length ? granted : [...INSTAGRAM_SCOPES]
 }
 
 function formEncode(body: Record<string, unknown>): string {
@@ -80,14 +60,20 @@ function messageBody(message: OutboundMessage) {
 }
 
 /**
- * Instagram API with Instagram Login (spec §9.3): no Facebook Page needed, which suits creators.
- * Implemented against Meta's documented endpoints; live behaviour is verified during the deploy spike.
+ * Instagram API with Unified Login (Meta's recommended setup since 2026; see
+ * docs/superpowers/plans/2026-11-30-unified-login.md):
+ * - creators log in through Facebook Login for Business with AutoDM's configuration (Instagram or
+ *   Facebook credentials; a business portfolio is needed, a Facebook Page isn't);
+ * - the result is a business-integration system-user token that doesn't expire;
+ * - every call goes to graph.facebook.com, addressed by the Instagram account id.
+ * Implemented against Meta's documentation; live behaviour is verified during the first real test.
  */
 export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fetch = fetch): SocialProvider {
   const appId = env.META_APP_ID ?? ''
   const appSecret = env.META_APP_SECRET ?? ''
-  const graph = `https://graph.instagram.com/${env.META_GRAPH_VERSION}`
+  const graph = `https://graph.facebook.com/${env.META_GRAPH_VERSION}`
   const expiresAt = (seconds: number | undefined) => (seconds ? new Date(Date.now() + seconds * 1000) : null)
+  const account = (ctx: ProviderContext) => encodeURIComponent(ctx.providerAccountId)
 
   const post = <T>(path: string, ctx: ProviderContext, body: Record<string, unknown>, form = false) =>
     graphRequest<T>(fetchImpl, withQuery(`${graph}${path}`, { access_token: ctx.accessToken }), {
@@ -102,77 +88,55 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     capabilities: () => [...INSTAGRAM_CAPABILITIES],
 
     authorizationUrl: ({ state, redirectUri }) =>
-      withQuery('https://www.instagram.com/oauth/authorize', {
+      withQuery(`https://www.facebook.com/${env.META_GRAPH_VERSION}/dialog/oauth`, {
         client_id: appId,
+        config_id: env.META_LOGIN_CONFIG_ID ?? '',
         redirect_uri: redirectUri,
         response_type: 'code',
-        scope: INSTAGRAM_SCOPES.join(','),
         state,
       }),
 
     exchangeCode: async ({ code, redirectUri }) => {
-      const short = unwrapToken(
-        await graphRequest<ShortTokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            client_id: appId,
-            client_secret: appSecret,
-            grant_type: 'authorization_code',
-            redirect_uri: redirectUri,
-            code,
-          }).toString(),
+      const token = await graphRequest<TokenResponse>(
+        fetchImpl,
+        withQuery(`${graph}/oauth/access_token`, { client_id: appId, client_secret: appSecret, code, redirect_uri: redirectUri }),
+      )
+      if (!token.access_token) throw new ValidationError('Meta did not return an access key', { reason: 'instagram_token' })
+      // The token belongs to the client's business; it lists the Instagram accounts they chose to share.
+      const assigned = await graphRequest<{ data?: AssignedAccount[] }>(
+        fetchImpl,
+        withQuery(`${graph}/me/assigned_instagram_accounts`, {
+          fields: 'id,username,name,profile_picture_url',
+          access_token: token.access_token,
         }),
       )
-      const long = await graphRequest<TokenResponse>(
-        fetchImpl,
-        withQuery('https://graph.instagram.com/access_token', {
-          grant_type: 'ig_exchange_token',
-          client_secret: appSecret,
-          access_token: short.access_token,
-        }),
-      )
-      const me = await graphRequest<MeResponse>(
-        fetchImpl,
-        withQuery(`${graph}/me`, { fields: 'id,user_id,username,name,profile_picture_url,account_type', access_token: long.access_token }),
-      )
-      if (!PROFESSIONAL.has((me.account_type ?? '').toUpperCase())) {
-        throw new ValidationError('Only Instagram Business or Creator accounts can be connected', { reason: 'instagram_account_type' })
+      const first = (assigned.data ?? []).find((a) => a.id !== undefined && a.id !== null && String(a.id) !== '')
+      if (!first) {
+        throw new ValidationError('No Instagram account was shared during login', { reason: 'instagram_no_account' })
       }
-      // `user_id` is the id webhooks use; without it no comment could ever be matched to this account.
-      if (me.user_id === undefined || me.user_id === null || String(me.user_id) === '') {
-        throw new ValidationError('Instagram did not return the account id', { reason: 'instagram_account_id' })
-      }
-      const username = me.username ?? ''
-      const scopedId = me.id === undefined || me.id === null ? '' : String(me.id)
+      const username = first.username ?? ''
       return {
-        providerAccountId: String(me.user_id),
-        ...(scopedId && scopedId !== String(me.user_id) ? { providerScopedId: scopedId } : {}),
+        providerAccountId: String(first.id),
         username,
-        displayName: me.name ?? username,
-        avatarUrl: me.profile_picture_url ?? null,
-        accessToken: long.access_token,
-        tokenExpiresAt: expiresAt(long.expires_in),
-        scopes: grantedScopes(short.permissions),
+        displayName: first.name ?? username,
+        avatarUrl: first.profile_picture_url ?? null,
+        accessToken: token.access_token,
+        tokenExpiresAt: expiresAt(token.expires_in),
+        scopes: [...INSTAGRAM_SCOPES],
       }
     },
 
-    refreshAccessToken: async (accessToken) => {
-      const fresh = await graphRequest<TokenResponse>(
-        fetchImpl,
-        withQuery('https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token', access_token: accessToken }),
-      )
-      return { accessToken: fresh.access_token, tokenExpiresAt: expiresAt(fresh.expires_in) }
-    },
+    // Unified Login tokens don't expire (the configuration's default), so there is nothing to renew.
+    refreshAccessToken: async (accessToken) => ({ accessToken, tokenExpiresAt: null }),
 
-    revoke: async (accessToken) => {
-      await graphRequest(fetchImpl, withQuery(`${graph}/me/permissions`, { access_token: accessToken }), { method: 'DELETE' })
-    },
+    // There is no API to revoke a business integration: the client removes AutoDM in their Business
+    // settings (Integrations → Connected apps). Disconnecting here deletes our copy of the key.
+    revoke: async () => {},
 
     subscribeToWebhooks: async (ctx) => {
       await graphRequest(
         fetchImpl,
-        withQuery(`${graph}/me/subscribed_apps`, {
+        withQuery(`${graph}/${account(ctx)}/subscribed_apps`, {
           subscribed_fields: 'comments,messages,messaging_postbacks',
           access_token: ctx.accessToken,
         }),
@@ -183,7 +147,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     getPosts: async (ctx, opts = {}) => {
       const res = await graphRequest<{ data?: MediaItem[] }>(
         fetchImpl,
-        withQuery(`${graph}/me/media`, {
+        withQuery(`${graph}/${account(ctx)}/media`, {
           fields: 'id,caption,media_product_type,media_type,permalink,thumbnail_url,media_url,timestamp',
           limit: opts.limit ?? 25,
           access_token: ctx.accessToken,
@@ -205,12 +169,15 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     },
 
     sendPrivateReply: async (ctx, commentId, message) => {
-      const res = await post<{ message_id: string }>('/me/messages', ctx, { recipient: { comment_id: commentId }, message: messageBody(message) })
+      const res = await post<{ message_id: string }>(`/${account(ctx)}/messages`, ctx, {
+        recipient: { comment_id: commentId },
+        message: messageBody(message),
+      })
       return { id: res.message_id }
     },
 
     sendDirectMessage: async (ctx, recipientId, message) => {
-      const res = await post<{ message_id: string }>('/me/messages', ctx, { recipient: { id: recipientId }, message: messageBody(message) })
+      const res = await post<{ message_id: string }>(`/${account(ctx)}/messages`, ctx, { recipient: { id: recipientId }, message: messageBody(message) })
       return { id: res.message_id }
     },
 
@@ -229,6 +196,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       }
     },
 
+    // Unified Login webhooks arrive on the Meta app's Instagram object, signed with the Meta app secret.
     verifyWebhook: ({ rawBody, headers }) => verifyHubSignature(appSecret, rawBody, headers.get('x-hub-signature-256')),
     normalizeWebhookEvent: (payload) => normalizeInstagramPayload('instagram', payload),
   }

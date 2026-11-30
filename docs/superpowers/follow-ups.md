@@ -199,5 +199,10 @@ Meta's dashboard says "API setup with Unified login" is the recommended setup an
 
 Unified login is built on Facebook Login for Business. It uses a configuration with Instagram assets, never-expiring system-user tokens and Facebook-login permission names (`instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`).
 
-- **Ruling:** go live on Instagram login (built and tested). After the first live test, read Meta's migration guide and plan the switch. It mainly changes how accounts connect (OAuth, tokens, permission names); the automation engine stays as it is.
-- **Cost if wrong:** a later forced migration, with every account reconnecting once.
+- **Superseded 2026-11-30:** the owner chose to switch before going live. AutoDM now uses Unified Login (branch `unified-login`).
+- **Verify during the live test:**
+  - the comment webhook's id field (`id` or `comment_id`; both are handled);
+  - `messages` webhooks for accounts whose Facebook Page wasn't shared;
+  - `quick_replies` on `graph.facebook.com`;
+  - `is_user_follow_business` with a business-integration token;
+  - what the deauthorize and data-deletion callbacks carry under Facebook Login for Business (not documented). AutoDM matches by Instagram account id; the client can also remove AutoDM under Business settings → Integrations.

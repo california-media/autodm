@@ -13,17 +13,17 @@ Replace `yourdomain.com` and the reviewer login before submitting.
 
 ## Permission requests
 
-### `instagram_business_basic`
+### `instagram_basic`
 
-> AutoDM uses instagram_business_basic to identify the Instagram professional account the user connects (username, profile picture, account type) and to list that account's recent posts and Reels. The user sees their posts in AutoDM and chooses which ones an automation applies to. We only read the connected account's own profile and media, and we store only what is shown in the app.
+> AutoDM uses instagram_basic to identify the Instagram professional account the user connects (username, name, profile picture) and to list that account's recent posts and Reels. The user sees their posts in AutoDM and chooses which ones an automation applies to. We only read the connected account's own profile and media, and we store only what is shown in the app.
 
-### `instagram_business_manage_comments`
+### `instagram_manage_comments`
 
-> AutoDM uses instagram_business_manage_comments to receive comments on the connected account's own posts and Reels (comments webhook), and to post a public reply under a comment when it matches a rule the account owner set up (for example, someone comments "PRICE" and the account replies "Sent you a DM"). Replies are sent only for comments that match the owner's rules, at most once per comment. Every reply is shown in the owner's run log. We never post on other accounts' media.
+> AutoDM uses instagram_manage_comments to receive comments on the connected account's own posts and Reels (comments webhook), and to post a public reply under a comment when it matches a rule the account owner set up (for example, someone comments "PRICE" and the account replies "Sent you a DM"). Replies are sent only for comments that match the owner's rules, at most once per comment. Every reply is shown in the owner's run log. We never post on other accounts' media.
 
-### `instagram_business_manage_messages`
+### `instagram_manage_messages`
 
-> AutoDM uses instagram_business_manage_messages to send one private reply to a person who commented on the connected account's post with a keyword the owner chose: the information that person asked for in their comment. If the owner turns on "only for followers", the private reply contains a button. When the person taps it, AutoDM checks whether they follow the account and then sends the content. That happens within the 24-hour window the person opened by tapping. AutoDM never messages people who haven't commented or messaged the account, never sends outside Instagram's messaging windows, and sends at most one private reply per comment.
+> AutoDM uses instagram_manage_messages to send one private reply to a person who commented on the connected account's post with a keyword the owner chose: the information that person asked for in their comment. If the owner turns on "only for followers", the private reply contains a button. When the person taps it, AutoDM checks whether they follow the account and then sends the content. That happens within the 24-hour window the person opened by tapping. AutoDM never messages people who haven't commented or messaged the account, never sends outside Instagram's messaging windows, and sends at most one private reply per comment.
 
 If Meta asks about **Human Agent**: AutoDM doesn't send automated messages outside the 24-hour window. Every message is a private reply within 7 days of a comment, or a reply within 24 hours of the person's own message or tap.
 
@@ -32,12 +32,12 @@ If Meta asks about **Human Agent**: AutoDM doesn't send automated messages outsi
 Record in a browser at a normal size, and show each step slowly.
 
 1. **Sign in** to `https://app.yourdomain.com` with the reviewer account. Caption: "The account owner signs in to AutoDM."
-2. **Connect Instagram.** Connected accounts → Add account → Instagram. Show Instagram's permission screen listing the three permissions and click Allow. Caption: "The owner connects their Instagram professional account and grants instagram_business_basic, instagram_business_manage_comments and instagram_business_manage_messages."
-3. **Show posts** on the account page (`instagram_business_basic`). Caption: "AutoDM shows the account's own posts and Reels."
+2. **Connect Instagram.** Connected accounts → Add account → Instagram. Show Meta's login screen (Unified Login): choose the business portfolio and the Instagram account, see the permissions listed, and allow access. Caption: "The owner connects their Instagram professional account and grants instagram_basic, instagram_manage_comments and instagram_manage_messages."
+3. **Show posts** on the account page (`instagram_basic`). Caption: "AutoDM shows the account's own posts and Reels."
 4. **Create an automation.** Automations → New automation: word PRICE, a public reply "Sent you a DM 💌", a private message with a link. Click Create and turn on. Caption: "The owner chooses which comments get an answer and what to send."
 5. **Comment from another account.** On a phone or a second browser, logged in as the test commenter, comment `PRICE` on the Reel. Caption: "A follower comments PRICE."
-6. **Show the public reply** under the comment (`instagram_business_manage_comments`). Caption: "AutoDM replies publicly under the comment."
-7. **Show the private reply** in the commenter's Instagram inbox (`instagram_business_manage_messages`). Caption: "AutoDM sends one private reply with what they asked for."
+6. **Show the public reply** under the comment (`instagram_manage_comments`). Caption: "AutoDM replies publicly under the comment."
+7. **Show the private reply** in the commenter's Instagram inbox (`instagram_manage_messages`). Caption: "AutoDM sends one private reply with what they asked for."
 8. **Show the run log** in AutoDM (Automations → the automation → Recent runs). Caption: "The owner sees every step AutoDM took."
 9. **Show disconnecting:** Connected accounts → Disconnect. Mention the data deletion URL. Caption: "The owner can disconnect at any time; data deletion requests are honoured."
 

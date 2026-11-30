@@ -33,10 +33,11 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `GOOGLE_CLIENT_SECRET` | no (set both or neither) | — | from Google Cloud Console | **SSM** |
 | `ENABLE_MOCK_PROVIDER` | no | `false` | `true` | Shows the practice Instagram account for testing; refused when `STAGE=prod` |
 | `BILLING_ENABLED` | no | `false` | `false` | Turns on pricing rules. While off, the 14-day trial is recorded but never stops replies, connecting isn't limited to one trial per account, and no countdown shows. Turn it on when billing is built. | Lambda env (not passed by the CDK stack yet, so it stays `false` when deployed) |
-| `META_APP_ID` | no (all three Meta values or none) | — | the **Instagram app ID** from Meta dashboard → Instagram → API setup with Instagram login (not the Meta app ID under Settings → Basic) | **SSM** |
-| `META_APP_SECRET` | with `META_APP_ID` | — | the **Instagram app secret** from the same page | **SSM** |
+| `META_APP_ID` | no (all four Meta values or none) | — | the **Meta app ID** (Meta dashboard → App settings → Basic). Unified Login uses the Meta app, not the legacy "Instagram app ID" | **SSM** |
+| `META_APP_SECRET` | with `META_APP_ID` | — | the **Meta app secret** from the same page. It also signs webhooks | **SSM** |
 | `META_WEBHOOK_VERIFY_TOKEN` | with `META_APP_ID` | — | any long random string; paste the same value in the Meta webhook settings | **SSM** |
-| `META_GRAPH_VERSION` | no | `v24.0` | `v24.0` | Lambda env |
+| `META_LOGIN_CONFIG_ID` | with `META_APP_ID` | — | the **configuration ID** from Instagram use case → API setup with Unified login → Configure your app | **SSM** |
+| `META_GRAPH_VERSION` | no | `v27.0` | `v27.0` | Lambda env |
 
 ### Lambda-only
 

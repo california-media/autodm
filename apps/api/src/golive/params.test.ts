@@ -19,6 +19,7 @@ const good = {
   META_APP_ID: '1234567890',
   META_APP_SECRET: 'meta-secret-value',
   META_WEBHOOK_VERIFY_TOKEN: 'verify-token-value',
+  META_LOGIN_CONFIG_ID: '987654321',
   API_DOMAIN_NAME: 'api.maya.test',
   API_CERTIFICATE_ARN: 'arn:aws:acm:us-east-1:111122223333:certificate/abc',
 }
@@ -42,6 +43,11 @@ describe('go-live parameters', () => {
     const { META_APP_SECRET: _omit, ...missing } = good
     const result = validateGoLive(missing, 'prod')
     expect(result.errors.join('\n')).toMatch(/META_APP_SECRET/)
+  })
+
+  it('needs the Unified Login configuration id', () => {
+    const { META_LOGIN_CONFIG_ID: _omit, ...missing } = good
+    expect(validateGoLive(missing, 'prod').errors.join('\n')).toMatch(/META_LOGIN_CONFIG_ID/)
   })
 
   it('refuses the practice account and the test mailbox on production', () => {

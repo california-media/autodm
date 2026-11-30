@@ -29,15 +29,20 @@ The account must be **public**: Meta only sends comments from public accounts.
 
 You'll also need a **second Instagram account** to comment from while testing. A second account of yours or a friend's account both work.
 
-### 2. Create the Meta app (20 minutes)
+### 2. Set up the Meta app (20 minutes)
 
-1. Go to **developers.facebook.com**, sign in with Facebook and register as a developer if asked.
-2. **My Apps** → **Create app**.
-3. When asked what the app should do, choose **Manage messaging and content on Instagram** (sometimes called the "Instagram" use case).
-4. Name it, for example "AutoDM", and use your business email.
-5. Open **Instagram** → **API setup with Instagram login**. On that page:
-   - Copy the **Instagram app ID** and **Instagram app secret** (click "Show"). These are not the IDs under Settings → Basic. Send both to your developer.
-   - Under **Generate access tokens** → **Add account**, add your Instagram account (the one from step 1).
+AutoDM uses Meta's recommended **"API setup with Unified login"**. You can use an existing app (AutoDM runs in **VOYCELL**) or create a new one: **My Apps** → **Create app** → **Manage messaging & content on Instagram**.
+
+1. **App ID and secret:** in the left menu, **App settings** → **Basic**. Copy the **App ID** and **App secret** (click Show). With Unified login these are the right ones, not the legacy "Instagram app ID".
+2. **Login configuration:** in the Instagram use case, choose **API setup with Unified login** → **1. Configure your app** → **Create new configuration**:
+   - Login variation: **General**.
+   - Access token expiration: **Never**.
+   - Assets: **Instagram account**. If your Instagram is linked to a Facebook Page, include the Page too, because Meta may otherwise not deliver DMs and button taps.
+   - Permissions: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, plus `pages_show_list` if you included a Page.
+   - Save it and copy its **Configuration ID**.
+3. **Put the values in yourself.** Add the App ID, App secret and Configuration ID to the settings file (`.env.local` for the test on this computer, `.env.production` for the live site). Your developer shows you where. Don't paste the secret into chat or email.
+
+People who connect log in **with Instagram or Facebook**. They need a professional Instagram account and a Meta **business portfolio**; the login screen can create one. A Facebook Page isn't needed.
 
 ### 3. Add your testers (10 minutes)
 
@@ -69,27 +74,27 @@ Your developer then:
 
 ### 5. Connect Meta to AutoDM (10 minutes, together with your developer)
 
-In the Meta app, **Instagram** → **API setup with Instagram login**:
+In the Instagram use case:
 
-- **Configure webhooks**:
+- **API setup with Unified login** → **Register a new redirect URL**: `https://api.yourdomain.com/v1/oauth/instagram/callback`. Add it next to any existing ones; don't remove those.
+- **Webhooks** (left menu, the **Instagram** object):
   - Callback URL: `https://api.yourdomain.com/webhooks/instagram`
   - Verify token: the value your developer gives you
   - Click **Verify and save**, then switch on the fields **comments**, **messages** and **messaging_postbacks**
-- **Set up Instagram business login** → redirect URL: `https://api.yourdomain.com/v1/oauth/instagram/callback`
 
-**App settings** → **Basic**:
+**App settings** → **Basic**. If the app already has these set for another product (as VOYCELL does), keep those values, and make sure that privacy policy also covers AutoDM:
 
 - Privacy policy URL: `https://app.yourdomain.com/privacy`
 - Terms of service URL: `https://app.yourdomain.com/terms`
 - Data deletion: choose "Data deletion callback URL" → `https://api.yourdomain.com/meta/data-deletion`
-- Deauthorize callback URL (under Instagram login settings): `https://api.yourdomain.com/meta/deauthorize`
+- Deauthorize callback URL (if your dashboard shows one): `https://api.yourdomain.com/meta/deauthorize`
 - App icon (1024×1024) and category ("Business and pages" or similar)
 
 Then switch the app from **Development** to **Live** (a toggle at the top of the dashboard, or a **Publish** button in newer dashboards). Meta only sends comment notifications to Live apps. Going Live doesn't need App Review (see the open question at the top).
 
 ### 6. Try it (10 minutes)
 
-1. Open `https://app.yourdomain.com`, create your account and workspace, then **Connected accounts** → **Add account** → **Instagram**, and allow everything Instagram asks.
+1. Open `https://app.yourdomain.com`, create your account and workspace, then **Connected accounts** → **Add account** → **Instagram**. Log in with Instagram (or Facebook), choose your business portfolio and your Instagram account, and allow access. If asked, switch on **Allow access to messages**.
 2. Open the account. The card at the top says "No comments received yet".
 3. **Automations** → **New automation**. Keep PRICE as the word, write your reply and message, then **Create and turn on**.
 4. From your **second account** (a tester), comment `PRICE` on one of your Reels.
@@ -127,9 +132,10 @@ Meta usually answers in a few days. It sometimes asks for more documents.
 ### 2. App Review
 
 Once stage 1 works and Business Verification is approved, submit App Review in the Meta app (**App Review** → **Permissions and features**) for:
-- `instagram_business_basic`
-- `instagram_business_manage_comments`
-- `instagram_business_manage_messages`
+- `instagram_basic`
+- `instagram_manage_comments`
+- `instagram_manage_messages`
+- `pages_show_list` (only if your configuration includes a Facebook Page)
 
 Ask for **Advanced Access** for each. Everything Meta asks for (the text for each permission, the screen recording script and the test login) is prepared in **[meta-app-review.md](meta-app-review.md)**: copy, paste and record.
 

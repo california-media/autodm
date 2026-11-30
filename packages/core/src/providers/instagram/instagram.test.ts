@@ -14,8 +14,10 @@ const env = loadEnv({
   META_APP_ID: 'app-1',
   META_APP_SECRET: 'meta-secret',
   META_WEBHOOK_VERIFY_TOKEN: 'verify',
+  META_LOGIN_CONFIG_ID: 'cfg-1',
 })
-const GRAPH = 'https://graph.instagram.com/v24.0'
+const GRAPH = 'https://graph.facebook.com/v27.0'
+const IG = '17841400000000001'
 
 interface Call {
   url: string
@@ -37,82 +39,55 @@ function fakeFetch(routes: Record<string, { status?: number; body: unknown }>) {
   return { calls, fetchImpl }
 }
 
-const ctx = { providerAccountId: '17841400000000001', accessToken: 'IGAA-long' }
+const ctx = { providerAccountId: '17841400000000001', accessToken: 'BISU-token' }
 
-describe('Instagram OAuth', () => {
-  it('asks for exactly the scopes AutoDM needs', () => {
+describe('Instagram Unified Login', () => {
+  it("opens Meta's login with the AutoDM configuration (no scope list: the configuration decides)", () => {
     const url = new URL(createInstagramProvider(env).authorizationUrl({ state: 'S', redirectUri: 'https://api.example.test/cb' }))
-    expect(url.origin + url.pathname).toBe('https://www.instagram.com/oauth/authorize')
+    expect(url.origin + url.pathname).toBe('https://www.facebook.com/v27.0/dialog/oauth')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: 'app-1',
+      config_id: 'cfg-1',
       redirect_uri: 'https://api.example.test/cb',
       response_type: 'code',
-      scope: 'instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages',
       state: 'S',
     })
   })
 
-  it('exchanges the code for a long-lived token and reads the professional profile', async () => {
+  it('exchanges the code for a never-expiring business token and finds the shared Instagram account', async () => {
     const { calls, fetchImpl } = fakeFetch({
-      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short', user_id: 1784140, permissions: [] } },
-      'GET https://graph.instagram.com/access_token': { body: { access_token: 'IGAA-long', token_type: 'bearer', expires_in: 5_184_000 } },
-      [`GET ${GRAPH}/me`]: {
-        body: { user_id: '17841400000000001', username: 'maya.bakes', name: 'Maya Bakes', profile_picture_url: 'https://cdn/p.jpg', account_type: 'BUSINESS' },
+      [`GET ${GRAPH}/oauth/access_token`]: { body: { access_token: 'BISU-token', token_type: 'bearer' } },
+      [`GET ${GRAPH}/me/assigned_instagram_accounts`]: {
+        body: { data: [{ id: IG, username: 'maya.bakes', name: 'Maya Bakes', profile_picture_url: 'https://cdn/p.jpg' }] },
       },
     })
     const identity = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'CODE', redirectUri: 'https://api.example.test/cb' })
     expect(identity).toMatchObject({
-      providerAccountId: '17841400000000001',
+      providerAccountId: IG,
       username: 'maya.bakes',
       displayName: 'Maya Bakes',
       avatarUrl: 'https://cdn/p.jpg',
-      accessToken: 'IGAA-long',
+      accessToken: 'BISU-token',
+      tokenExpiresAt: null,
+      scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
     })
-    expect(identity.tokenExpiresAt!.getTime()).toBeGreaterThan(Date.now() + 59 * 86_400_000)
-    expect(new URLSearchParams(calls[0]?.body ?? '').get('grant_type')).toBe('authorization_code')
-    expect(calls[1]?.url).toContain('grant_type=ig_exchange_token')
-    expect(calls[1]?.url).toContain('client_secret=meta-secret')
+    const exchange = new URL(calls[0]?.url ?? '')
+    expect(Object.fromEntries(exchange.searchParams)).toMatchObject({ client_id: 'app-1', client_secret: 'meta-secret', code: 'CODE', redirect_uri: 'https://api.example.test/cb' })
+    expect(calls[1]?.url).toContain('access_token=BISU-token')
   })
 
-  it('accepts either token response shape, any account-type casing, and keeps both account ids (final review #4)', async () => {
-    const { fetchImpl, calls } = fakeFetch({
-      'POST https://api.instagram.com/oauth/access_token': {
-        body: { data: [{ access_token: 'short', user_id: 1, permissions: 'instagram_business_basic,instagram_business_manage_messages' }] },
-      },
-      'GET https://graph.instagram.com/access_token': { body: { access_token: 'long', expires_in: 100 } },
-      [`GET ${GRAPH}/me`]: { body: { id: '9001', user_id: '17841400000000001', username: 'maya.bakes', account_type: 'Media_Creator' } },
-    })
-    const identity = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })
-    expect(identity).toMatchObject({ providerAccountId: '17841400000000001', providerScopedId: '9001' })
-    expect(identity.scopes).toEqual(['instagram_business_basic', 'instagram_business_manage_messages'])
-    expect(calls[2]?.url).toContain('fields=id%2Cuser_id%2Cusername')
-  })
-
-  it('refuses a profile without an account id', async () => {
+  it('refuses when no Instagram account was shared during login', async () => {
     const { fetchImpl } = fakeFetch({
-      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
-      'GET https://graph.instagram.com/access_token': { body: { access_token: 'long' } },
-      [`GET ${GRAPH}/me`]: { body: { username: 'x', account_type: 'BUSINESS' } },
-    })
-    await expect(createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })).rejects.toThrow()
-  })
-
-  it('refuses personal Instagram accounts (they have no API)', async () => {
-    const { fetchImpl } = fakeFetch({
-      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short', user_id: 1 } },
-      'GET https://graph.instagram.com/access_token': { body: { access_token: 'long', expires_in: 100 } },
-      [`GET ${GRAPH}/me`]: { body: { user_id: '1', username: 'me', account_type: 'PERSONAL' } },
+      [`GET ${GRAPH}/oauth/access_token`]: { body: { access_token: 'BISU-token' } },
+      [`GET ${GRAPH}/me/assigned_instagram_accounts`]: { body: { data: [] } },
     })
     await expect(createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })).rejects.toBeInstanceOf(ValidationError)
   })
 
-  it('refreshes long-lived tokens', async () => {
-    const { calls, fetchImpl } = fakeFetch({
-      'GET https://graph.instagram.com/refresh_access_token': { body: { access_token: 'IGAA-new', expires_in: 5_184_000 } },
-    })
-    const fresh = await createInstagramProvider(env, fetchImpl).refreshAccessToken('IGAA-old')
-    expect(fresh.accessToken).toBe('IGAA-new')
-    expect(calls[0]?.url).toContain('grant_type=ig_refresh_token')
+  it('keeps the same access (it never expires), without calling Meta', async () => {
+    const { calls, fetchImpl } = fakeFetch({})
+    expect(await createInstagramProvider(env, fetchImpl).refreshAccessToken('BISU-token')).toEqual({ accessToken: 'BISU-token', tokenExpiresAt: null })
+    expect(calls).toEqual([])
   })
 })
 
@@ -124,7 +99,7 @@ describe('Instagram sends', () => {
   })
 
   it('sends a private reply to the commenter, with quick replies', async () => {
-    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/me/messages`]: { body: { recipient_id: 'u', message_id: 'm_1' } } })
+    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { recipient_id: 'u', message_id: 'm_1' } } })
     const res = await createInstagramProvider(env, fetchImpl).sendPrivateReply(ctx, 'c_1', {
       text: 'Here you go',
       quickReplies: [{ title: 'Send link', payload: 'LINK' }],
@@ -137,7 +112,7 @@ describe('Instagram sends', () => {
   })
 
   it('sends a direct message to a person', async () => {
-    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/me/messages`]: { body: { message_id: 'm_2' } } })
+    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { message_id: 'm_2' } } })
     await createInstagramProvider(env, fetchImpl).sendDirectMessage(ctx, 'u_9', { text: 'Hi' })
     expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ recipient: { id: 'u_9' }, message: { text: 'Hi' } })
   })
@@ -169,7 +144,7 @@ describe('Instagram errors', () => {
 describe('Instagram posts and webhooks', () => {
   it('lists posts and Reels', async () => {
     const { fetchImpl } = fakeFetch({
-      [`GET ${GRAPH}/me/media`]: {
+      [`GET ${GRAPH}/${IG}/media`]: {
         body: {
           data: [
             { id: 'm1', caption: 'Reel!', media_product_type: 'REELS', media_type: 'VIDEO', permalink: 'https://ig/p/1', thumbnail_url: 'https://cdn/t1.jpg', timestamp: '2026-11-27T10:00:00+0000' },
@@ -186,7 +161,7 @@ describe('Instagram posts and webhooks', () => {
   })
 
   it('subscribes the account to comment and message events', async () => {
-    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/me/subscribed_apps`]: { body: { success: true } } })
+    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/subscribed_apps`]: { body: { success: true } } })
     await createInstagramProvider(env, fetchImpl).subscribeToWebhooks(ctx)
     expect(calls[0]?.url).toContain('subscribed_fields=comments%2Cmessages%2Cmessaging_postbacks')
   })
@@ -257,5 +232,15 @@ describe('Instagram availability', () => {
   it('is offered once the Meta app is configured', () => {
     expect(providerCatalog(env).providers.find((p) => p.id === 'instagram')).toMatchObject({ available: true, reason: null })
     expect(getProvider(env, 'instagram').id).toBe('instagram')
+  })
+})
+
+describe('Unified Login webhooks', () => {
+  it('reads comments that carry comment_id instead of id', () => {
+    const events = createInstagramProvider(env).normalizeWebhookEvent({
+      object: 'instagram',
+      entry: [{ id: IG, time: 1_764_000_000, changes: [{ field: 'comments', value: { from: { id: 'u1', username: 'fan' }, comment_id: 'c9', text: 'PRICE', media: { id: 'm1' } } }] }],
+    })
+    expect(events[0]).toMatchObject({ kind: 'comment', objectId: 'c9', actor: { providerUserId: 'u1' }, postId: 'm1', text: 'PRICE' })
   })
 })

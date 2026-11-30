@@ -24,7 +24,8 @@ export function normalizeInstagramPayload(provider: ProviderId, payload: unknown
       const v = change.value
       const from = isObj(v.from) ? v.from : {}
       const actorId = str(from.id)
-      const commentId = str(v.id)
+      // Instagram-login payloads use `id`; Unified Login (Facebook Login for Business) ones may use `comment_id`.
+      const commentId = str(v.id) ?? str(v.comment_id)
       if (!actorId || !commentId) continue
       const postId = isObj(v.media) ? str(v.media.id) : undefined
       const parentId = str(v.parent_id)

@@ -41,7 +41,7 @@ async function seedInstagramAccount(orgId: ObjectId) {
 }
 
 beforeAll(async () => {
-  h = await createHarness({ META_APP_ID: '123', META_APP_SECRET: SECRET, META_WEBHOOK_VERIFY_TOKEN: 'verify-me' })
+  h = await createHarness({ META_APP_ID: '123', META_APP_SECRET: SECRET, META_WEBHOOK_VERIFY_TOKEN: 'verify-me', META_LOGIN_CONFIG_ID: 'cfg' })
 })
 afterAll(closeMongo)
 

@@ -13,6 +13,7 @@ export const SSM_KEYS = [
   'META_APP_ID',
   'META_APP_SECRET',
   'META_WEBHOOK_VERIFY_TOKEN',
+  'META_LOGIN_CONFIG_ID',
 ] as const
 
 /** Non-secret values passed to `cdk deploy` as environment variables. */
@@ -30,7 +31,7 @@ export const DEPLOY_KEYS = [
 
 const SECRET = /SECRET|PASS|KEYS|TOKEN|MONGODB_URI/
 /** Required for going live on Instagram, even though the app could run without them. */
-const REQUIRED_FOR_INSTAGRAM = ['META_APP_ID', 'META_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN', 'ORIGIN_VERIFY_SECRET', 'API_DOMAIN_NAME', 'API_CERTIFICATE_ARN'] as const
+const REQUIRED_FOR_INSTAGRAM = ['META_APP_ID', 'META_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN', 'META_LOGIN_CONFIG_ID', 'ORIGIN_VERIFY_SECRET', 'API_DOMAIN_NAME', 'API_CERTIFICATE_ARN'] as const
 
 export interface SsmParam {
   name: string
