@@ -20,9 +20,15 @@ describe('SetupChecklist', () => {
     expect(screen.getAllByText(en.overview.setup.done).length).toBeGreaterThan(0)
   })
 
-  it('does not offer actions for steps that are not available yet', async () => {
+  it('offers the next step once the one before it is done', async () => {
     await renderWithRouter(<SetupChecklist slug="maya" checklist={{ ...none, accountConnected: true }} />)
-    expect(screen.queryAllByRole('link')).toHaveLength(0)
-    expect(screen.getAllByText(en.overview.setup.soon)).toHaveLength(3)
+    expect(screen.getByRole('link', { name: en.overview.setup.steps.create.action })).toHaveAttribute('href', '/w/maya/automations/new')
+    expect(screen.queryByRole('link', { name: en.overview.setup.steps.test.action })).toBeNull()
+    expect(screen.queryByText('Coming soon')).toBeNull()
+  })
+
+  it('sends testing and turning on to the automations page', async () => {
+    await renderWithRouter(<SetupChecklist slug="maya" checklist={{ ...none, accountConnected: true, automationCreated: true }} />)
+    expect(screen.getByRole('link', { name: en.overview.setup.steps.test.action })).toHaveAttribute('href', '/w/maya/automations')
   })
 })

@@ -53,3 +53,31 @@ export const automationDetailSchema = z.object({
 export type AutomationDetail = z.infer<typeof automationDetailSchema>
 
 export const automationCreatedSchema = z.object({ id: z.string() })
+
+export const RUN_STATUSES = ['running', 'waiting', 'completed', 'failed', 'skipped'] as const
+export const RUN_LOG_STATUSES = ['sent', 'skipped_policy', 'failed', 'waiting', 'tapped', 'done'] as const
+
+export const runLogEntrySchema = z.object({
+  nodeId: z.string(),
+  kind: z.string(),
+  status: z.enum(RUN_LOG_STATUSES),
+  reason: z.string().optional(),
+  text: z.string().optional(),
+  result: z.enum(['following', 'not_following', 'unknown']).optional(),
+  at: z.iso.datetime(),
+})
+export type RunLogEntryView = z.infer<typeof runLogEntrySchema>
+
+export const automationRunSchema = z.object({
+  id: z.string(),
+  status: z.enum(RUN_STATUSES),
+  error: z.string().nullable(),
+  contact: z.object({ username: z.string().nullable() }),
+  comment: z.object({ text: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+  log: z.array(runLogEntrySchema),
+})
+export type AutomationRun = z.infer<typeof automationRunSchema>
+
+export const automationRunListSchema = z.object({ runs: z.array(automationRunSchema) })
+export type AutomationRunList = z.infer<typeof automationRunListSchema>

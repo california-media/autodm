@@ -1,10 +1,12 @@
-import type { AccountDetail } from '@autodm/shared'
+import type { AccountDetail, OutboxItem } from '@autodm/shared'
 import { ObjectId } from '../db/index.ts'
 import type { TenantScope } from '../db/index.ts'
 import { NotFoundError } from '../errors.ts'
 import type { CommentDoc } from '../events/process.ts'
 import type { SocialPostDoc } from '../posts/sync.ts'
 import { listPracticeOutbox } from '../practice/outbox.ts'
+import type { PracticeOutboxDoc } from '../practice/outbox.ts'
+import type { ContactDoc } from '../events/process.ts'
 import { toConnectedAccount } from './service.ts'
 import type { SocialAccountDoc } from './service.ts'
 
@@ -44,6 +46,31 @@ export async function getAccountDetail(scope: TenantScope, id: string): Promise<
       isOwn: c.isOwn,
       createdAt: c.createdAt.toISOString(),
     })),
-    outbox: outbox.map((o) => ({ id: o._id.toHexString(), kind: o.kind, to: o.to, text: o.text, createdAt: o.createdAt.toISOString() })),
+    outbox: await withRecipients(scope, account._id, outbox),
   }
+}
+
+/** Who each practice send went to: replies name a comment, messages name a person. */
+async function withRecipients(scope: TenantScope, accountId: ObjectId, outbox: PracticeOutboxDoc[]): Promise<OutboxItem[]> {
+  const commentIds = outbox.filter((o) => o.kind !== 'dm').map((o) => o.to)
+  const userIds = outbox.filter((o) => o.kind === 'dm').map((o) => o.to)
+  const [comments, contacts] = await Promise.all([
+    commentIds.length
+      ? scope.collection<CommentDoc>('comments').find({ accountId, providerCommentId: { $in: commentIds } }, { projection: { providerCommentId: 1, author: 1 } }).toArray()
+      : Promise.resolve([]),
+    userIds.length
+      ? scope.collection<ContactDoc>('contacts').find({ accountId, providerUserId: { $in: userIds } }, { projection: { providerUserId: 1, username: 1 } }).toArray()
+      : Promise.resolve([]),
+  ])
+  const byComment = new Map(comments.map((c) => [c.providerCommentId, c.author.username]))
+  const byUser = new Map(contacts.map((c) => [c.providerUserId, c.username]))
+  return outbox.map((o) => ({
+    id: o._id.toHexString(),
+    kind: o.kind,
+    to: o.to,
+    recipient: (o.kind === 'dm' ? byUser.get(o.to) : byComment.get(o.to)) ?? null,
+    text: o.text,
+    quickReplies: o.quickReplies ?? null,
+    createdAt: o.createdAt.toISOString(),
+  }))
 }

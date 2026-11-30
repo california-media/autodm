@@ -34,3 +34,10 @@ export async function recordPracticeSend(
 export async function listPracticeOutbox(scope: TenantScope, accountId: ObjectId, limit = 50): Promise<PracticeOutboxDoc[]> {
   return outbox(scope).find({ accountId }).sort({ _id: -1 }).limit(limit).toArray()
 }
+
+/** Practice "Follow, then tap": the person now follows the account (read by the practice follow check). */
+export async function markPracticeFollowing(scope: TenantScope, accountId: ObjectId, username: string): Promise<void> {
+  await scope
+    .collection<TenantDoc & { accountId: ObjectId; providerUserId: string; practiceFollowing?: boolean }>('contacts')
+    .updateOne({ accountId, providerUserId: `practice_${username}` }, { $set: { practiceFollowing: true } })
+}

@@ -61,6 +61,38 @@ describe('AccountDetail', () => {
     expect(await screen.findByText(en.accountDetail.practice.sent)).toBeVisible()
   })
 
+  it('lets you tap a button AutoDM sent, as the person who got it', async () => {
+    const user = userEvent.setup()
+    const withButton = {
+      ...detail,
+      outbox: [
+        {
+          id: 'o1',
+          kind: 'private_reply',
+          to: 'c1',
+          recipient: 'happy.customer',
+          text: 'Tap below to get the link',
+          quickReplies: [{ title: 'Send it', payload: 'autodm:0123456789abcdef01234567:wait_tap' }],
+          createdAt: '2026-11-28T11:00:00.000Z',
+        },
+      ],
+    }
+    fetchMock.mockImplementation(async (_url, init) => (init?.method === 'POST' ? json({ accepted: 1 }, 202) : json(withButton)))
+    await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)
+    await user.click(await screen.findByRole('button', { name: 'Follow, then tap “Send it”' }))
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.test/v1/w/maya/practice/messages',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ accountId: 'a1', username: 'happy.customer', text: 'Send it', payload: 'autodm:0123456789abcdef01234567:wait_tap', follow: true }),
+        }),
+      ),
+    )
+    await user.click(screen.getByRole('button', { name: 'Tap “Send it”' }))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/practice/messages'))).toHaveLength(2))
+  })
+
   it('hides the practice tools for real accounts', async () => {
     fetchMock.mockImplementation(async () => json({ ...detail, practice: false, account: { ...detail.account, provider: 'instagram' } }))
     await renderWithRouter(<AccountDetail slug="maya" accountId="a1" canManage />)

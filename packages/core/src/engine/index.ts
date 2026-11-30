@@ -20,3 +20,4 @@ export async function handleProcessedEvent(deps: EngineDeps, result: ProcessResu
     await resumeRunsForInbound(deps, { ...base, event: result.event })
   }
 }
+export { listAutomationRuns } from './view.ts'

@@ -26,7 +26,7 @@ export type NavKey =
   | 'billing'
   | 'settings'
 
-export type LiveRoute = '/w/$workspace' | '/w/$workspace/accounts' | '/w/$workspace/settings'
+export type LiveRoute = '/w/$workspace' | '/w/$workspace/automations' | '/w/$workspace/accounts' | '/w/$workspace/settings'
 
 export interface NavItem {
   key: NavKey
@@ -39,7 +39,7 @@ export interface NavItem {
 export const NAV_GROUPS: NavItem[][] = [
   [
     { key: 'overview', icon: LayoutDashboard, to: '/w/$workspace' },
-    { key: 'automations', icon: Workflow },
+    { key: 'automations', icon: Workflow, to: '/w/$workspace/automations' },
     { key: 'aiAgent', icon: Bot },
     { key: 'inbox', icon: Inbox },
     { key: 'contacts', icon: Users },

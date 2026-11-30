@@ -11,6 +11,7 @@ import { accountRoutes } from './routes/accounts.ts'
 import { auditRoutes } from './routes/audit.ts'
 import { automationRoutes } from './routes/automations.ts'
 import { metaRoutes } from './routes/meta.ts'
+import { practiceRoutes } from './routes/practice.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
 import { authConfigRoutes } from './routes/auth-config.ts'
 import { authRoutes } from './routes/auth.ts'
@@ -40,6 +41,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', accountRoutes(deps))
   app.route('/v1', accountDetailRoutes(deps))
   app.route('/v1', automationRoutes(deps))
+  app.route('/v1', practiceRoutes(deps))
   if (deps.env.META_APP_SECRET) app.route('/meta', metaRoutes(deps, deps.env.META_APP_SECRET))
   app.route('/webhooks', webhookRoutes(deps))
   if (deps.env.MAIL_DRIVER === 'dev') app.route('/v1/dev', devMailboxRoutes(deps))

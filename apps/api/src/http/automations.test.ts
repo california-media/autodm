@@ -1,5 +1,5 @@
 import { closeMongo, ObjectId } from '@autodm/core/db'
-import { accountDetailSchema, automationCreatedSchema, automationDetailSchema, automationListSchema, connectStartResponseSchema, overviewSchema } from '@autodm/shared'
+import { accountDetailSchema, automationCreatedSchema, automationRunListSchema, automationDetailSchema, automationListSchema, connectStartResponseSchema, overviewSchema } from '@autodm/shared'
 import { sampleForm } from '@autodm/shared/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createHarness } from '../testing/harness.ts'
@@ -91,6 +91,34 @@ describe('automations API', () => {
     await h.drain()
     const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
     expect(detail.outbox.map((o) => o.kind).sort()).toEqual(['private_reply', 'public_reply'])
+  })
+
+  it('shows recent runs with each step, and lets a practice follower tap the button', async () => {
+    const res = await h.request(base(), {
+      cookie: ana,
+      body: sampleForm({ accountId, name: 'Gate', keywords: { ...sampleForm().keywords, include: ['GATE'] }, followGate: { ...sampleForm().followGate, enabled: true } }),
+    })
+    const id = automationCreatedSchema.parse(await res.json()).id
+    await h.request(`${base()}/${id}/activate`, { cookie: ana, method: 'POST' })
+    await h.request(`/v1/w/${slugA}/practice/comments`, { cookie: ana, body: { accountId, postId: 'mock_post_2', username: 'sam.nonfollower', text: 'gate' } })
+    await h.drain()
+
+    const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
+    const prompt = detail.outbox.find((o) => o.kind === 'private_reply' && o.recipient === 'sam.nonfollower')
+    expect(prompt?.quickReplies?.[0]?.title).toBe('Send it')
+
+    const tap = (follow: boolean) =>
+      h.request(`/v1/w/${slugA}/practice/messages`, {
+        cookie: ana,
+        body: { accountId, username: 'sam.nonfollower', text: 'Send it', payload: prompt?.quickReplies?.[0]?.payload, follow },
+      })
+    expect((await tap(true)).status).toBe(202)
+    await h.drain()
+
+    const runs = automationRunListSchema.parse(await (await h.request(`${base()}/${id}/runs`, { cookie: ana })).json())
+    expect(runs.runs[0]).toMatchObject({ status: 'completed', contact: { username: 'sam.nonfollower' }, comment: { text: 'gate' } })
+    expect(runs.runs[0]?.log.map((l) => l.kind)).toEqual(['public_reply', 'private_reply', 'wait_for_tap', 'wait_for_tap', 'follow_check', 'send_message', 'end'])
+    expect((await h.request(`/v1/w/${slugB}/automations/${id}/runs`, { cookie: bob })).status).toBe(404)
   })
 
   it('is invisible to other workspaces', async () => {

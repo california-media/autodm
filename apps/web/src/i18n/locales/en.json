@@ -215,18 +215,20 @@
         },
         "create": {
           "title": "Create your first automation",
-          "body": "Describe what should happen when someone comments, in your own words."
+          "body": "Pick the words to watch for and what to reply. It takes a minute.",
+          "action": "Create automation"
         },
         "test": {
           "title": "Test it",
-          "body": "Try your automation with a sample comment before anyone sees it."
+          "body": "Send a practice comment and watch AutoDM reply, before anyone real sees it.",
+          "action": "Open automations"
         },
         "activate": {
           "title": "Turn it on",
-          "body": "Your automation starts replying to real comments."
+          "body": "Your automation starts replying to real comments.",
+          "action": "Turn one on"
         }
-      },
-      "soon": "Coming soon"
+      }
     },
     "accounts": {
       "title": "Connected accounts",
@@ -428,7 +430,196 @@
         "public_reply": "Public reply",
         "private_reply": "Private reply",
         "dm": "Message"
+      },
+      "tap": "Tap “{{title}}”",
+      "followAndTap": "Follow, then tap “{{title}}”",
+      "to": "To @{{username}}",
+      "tapHint": "Play @{{username}}: tap the button as if you were them."
+    }
+  },
+  "automations": {
+    "title": "Automations",
+    "subtitle": "Reply to comments and send private messages for you, automatically.",
+    "new": "New automation",
+    "empty": {
+      "title": "No automations yet",
+      "body": "Start with the classic: when someone comments PRICE, reply under the comment and send them the details privately.",
+      "cta": "Create your first automation"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "On",
+      "paused": "Paused",
+      "archived": "Deleted"
+    },
+    "unpublished": "Unpublished changes",
+    "trigger": {
+      "anyComment": "Any comment",
+      "keywords": "Comments containing {{words}}",
+      "or": " or ",
+      "onAll": "on any post",
+      "onSome_one": "on {{count}} post",
+      "onSome_other": "on {{count}} posts"
+    },
+    "runCount_one": "{{count}} run",
+    "runCount_other": "{{count}} runs",
+    "accountMissing": "Account disconnected",
+    "actions": {
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "more": "More actions for {{name}}"
+    },
+    "deleteDialog": {
+      "title": "Delete “{{name}}”?",
+      "body": "It stops answering comments right away. Its run history stays in your records.",
+      "confirm": "Delete automation"
+    },
+    "editor": {
+      "newTitle": "New automation",
+      "back": "All automations",
+      "name": "Name",
+      "nameHint": "Only your team sees this.",
+      "defaultName": "Price list",
+      "create": "Create draft",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "activate": "Turn on",
+      "activateChanges": "Turn on changes",
+      "activated": "It's on. New matching comments get answered right away.",
+      "pause": "Pause",
+      "resume": "Resume",
+      "fixErrors": "Fix the highlighted fields first.",
+      "liveNote": "This automation is on. Your edits stay in the draft until you turn them on; the live version keeps running.",
+      "overlap": "{{names}} also answers some of these comments. When two match, only the one created first replies.",
+      "readOnly": "Only owners and admins can change automations.",
+      "noAccounts": "Connect an Instagram account (or the practice account) before creating an automation.",
+      "connect": "Connect an account",
+      "where": {
+        "title": "Which account and posts",
+        "account": "Account",
+        "practice": "practice",
+        "anyPost": "Any post or Reel",
+        "pickPosts": "Only these posts",
+        "pickHint": "Choose up to 20. Posts you publish later aren't included.",
+        "noPosts": "No posts loaded for this account yet."
+      },
+      "when": {
+        "title": "When someone comments",
+        "anyComment": "Any comment",
+        "someWords": "A comment with these words",
+        "words": "Words to watch for",
+        "wordsHint": "Press Enter after each one. Capital letters and accents don't matter.",
+        "remove": "Remove {{word}}",
+        "match": "Match",
+        "contains": "Anywhere in the comment",
+        "starts_with": "At the start of the comment",
+        "equals": "The whole comment, nothing else",
+        "combine": "Needs",
+        "any": "Any one of the words",
+        "all": "All of the words",
+        "exclude": "Ignore comments with",
+        "excludeHint": "Comments containing any of these never get an answer."
+      },
+      "public": {
+        "title": "Reply publicly",
+        "toggle": "Reply under the comment",
+        "variant": "Reply {{n}}",
+        "add": "Add another version",
+        "remove": "Remove reply {{n}}",
+        "hint": "AutoDM rotates between versions so Instagram doesn't see the same reply again and again."
+      },
+      "dm": {
+        "title": "Send a private message",
+        "toggle": "Send the commenter a private message",
+        "text": "Message",
+        "textHint": "Arrives in their Instagram inbox as a reply to their comment.",
+        "addLink": "Add a link",
+        "linkLabel": "Link text",
+        "linkUrl": "Link",
+        "removeLink": "Remove link"
+      },
+      "gate": {
+        "title": "Only for followers",
+        "toggle": "Only send the message to people who follow you",
+        "explain": "Instagram only tells AutoDM whether someone follows you after they tap a button. So AutoDM first sends a short message with a button; when they tap it, AutoDM checks and sends your message.",
+        "prompt": "First message (with the button)",
+        "button": "Button text",
+        "notFollowing": "If they don't follow you yet",
+        "notFollowingHint": "They get the button again, so they can tap after following.",
+        "unknown": "If Instagram can't tell",
+        "send": "Send the message anyway",
+        "skip": "Don't send it",
+        "defaults": {
+          "prompt": "Tap the button and I'll send it over 👇",
+          "button": "Send it",
+          "notFollowing": "Follow us first, then tap the button again 💛"
+        }
+      },
+      "defaults": {
+        "keyword": "PRICE",
+        "publicReply": "Sent you a DM 💌",
+        "dm": "Here's our price list. Any questions, just reply here."
+      },
+      "createAndActivate": "Create and turn on"
+    },
+    "runs": {
+      "title": "Recent runs",
+      "empty": "No runs yet. Send a practice comment and it shows up here within seconds.",
+      "practice": "Open the practice account",
+      "trigger": "@{{username}} commented “{{text}}”",
+      "someone": "someone",
+      "status": {
+        "running": "Running",
+        "waiting": "Waiting for a tap",
+        "completed": "Completed",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "steps": {
+        "public_reply": {
+          "sent": "Replied publicly: {{text}}"
+        },
+        "private_reply": {
+          "sent": "Sent a private reply: {{text}}"
+        },
+        "send_message": {
+          "sent": "Sent a message: {{text}}"
+        },
+        "wait_for_tap": {
+          "waiting": "Waiting for them to tap the button",
+          "tapped": "They tapped the button"
+        },
+        "follow_check": {
+          "following": "Checked: they follow you",
+          "not_following": "Checked: they don't follow you yet",
+          "unknown": "Follow status unavailable, so the fallback ran"
+        },
+        "end": {
+          "done": "Finished"
+        },
+        "skipped": "Skipped: {{reason}}",
+        "failed": "Couldn't send: {{reason}}"
+      },
+      "reasons": {
+        "comment_too_old": "the comment is older than 7 days",
+        "outside_messaging_window": "they haven't messaged you in the last 24 hours",
+        "already_replied_privately": "this comment already got a private reply",
+        "opted_out": "they asked not to be messaged",
+        "account_not_active": "the account needs reconnecting",
+        "workspace_inactive": "the free trial has ended",
+        "too_many_steps": "it went around too many times",
+        "other": "Instagram refused it ({{code}})"
       }
+    },
+    "preview": {
+      "title": "What people will see",
+      "comments": "Under your post",
+      "fan": "a.follower",
+      "inbox": "In their inbox",
+      "tapped": "(they tap the button)"
     }
   }
 }

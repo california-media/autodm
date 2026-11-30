@@ -9,8 +9,9 @@ import {
   resumeAutomation,
   updateDraft,
 } from '@autodm/core/automations'
+import { listAutomationRuns } from '@autodm/core/engine'
 import { simpleAutomationSchema } from '@autodm/shared'
-import type { AutomationDetail, AutomationList } from '@autodm/shared'
+import type { AutomationDetail, AutomationList, AutomationRunList } from '@autodm/shared'
 import { Hono } from 'hono'
 import { requireUser } from '../middleware/session.ts'
 import { requireMember } from '../middleware/tenant.ts'
@@ -48,6 +49,10 @@ export function automationRoutes(deps: AppDeps) {
         hasUnpublishedChanges,
         overlaps,
       }
+      return c.json(body)
+    })
+    .get('/w/:workspace/automations/:id/runs', user, member, async (c) => {
+      const body: AutomationRunList = { runs: await listAutomationRuns(c.get('tenant').scope, c.req.param('id')) }
       return c.json(body)
     })
     .put('/w/:workspace/automations/:id', user, manager, async (c) => {

@@ -1,8 +1,8 @@
 import { accountDetailSchema } from '@autodm/shared'
-import type { AccountDetail as Detail } from '@autodm/shared'
+import type { AccountDetail as Detail, OutboxItem } from '@autodm/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronLeft, MessageCircle, RefreshCw, Send } from 'lucide-react'
+import { ChevronLeft, Hand, MessageCircle, RefreshCw, Send, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Avatar } from '../../components/ui/avatar.tsx'
@@ -58,7 +58,45 @@ function Comments({ detail }: { detail: Detail }) {
   )
 }
 
-function Outbox({ detail }: { detail: Detail }) {
+function TapButtons({ slug, accountId, item, onSent }: { slug: string; accountId: string; item: OutboxItem; onSent: () => void }) {
+  const { t } = useTranslation()
+  const tap = useMutation({
+    mutationFn: (input: { title: string; payload: string; follow: boolean }) =>
+      apiFetch(`/v1/w/${slug}/practice/messages`, z.object({ accepted: z.number() }), {
+        method: 'POST',
+        body: JSON.stringify({
+          accountId,
+          username: item.recipient,
+          text: input.title,
+          payload: input.payload,
+          ...(input.follow ? { follow: true } : {}),
+        }),
+      }),
+    onSuccess: onSent,
+  })
+  if (!item.recipient || !item.quickReplies?.length) return null
+  return (
+    <div className="mt-2.5 grid gap-2 border-t border-border/70 pt-2.5">
+      <p className="text-xs text-muted-foreground">{t('accountDetail.outbox.tapHint', { username: item.recipient })}</p>
+      <div className="flex flex-wrap gap-2">
+        {item.quickReplies.map((q) => (
+          <span key={q.payload} className="contents">
+            <Button size="sm" variant="outline" disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: false })}>
+              <Hand aria-hidden />
+              {t('accountDetail.outbox.tap', { title: q.title, interpolation: { escapeValue: false } })}
+            </Button>
+            <Button size="sm" variant="outline" disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: true })}>
+              <UserPlus aria-hidden />
+              {t('accountDetail.outbox.followAndTap', { title: q.title, interpolation: { escapeValue: false } })}
+            </Button>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Outbox({ slug, accountId, detail, onSent }: { slug: string; accountId: string; detail: Detail; onSent: () => void }) {
   const { t } = useTranslation()
   return (
     <section className="grid gap-3 rounded-xl border bg-card p-5">
@@ -73,8 +111,21 @@ function Outbox({ detail }: { detail: Detail }) {
         <ol className="grid gap-2">
           {detail.outbox.map((o) => (
             <li key={o.id} className="rounded-lg bg-muted px-3 py-2.5 text-sm">
-              <span className="text-xs font-medium text-muted-foreground">{t(`accountDetail.outbox.kinds.${o.kind}`)}</span>
-              <p className="mt-0.5 leading-snug">{o.text}</p>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t(`accountDetail.outbox.kinds.${o.kind}`)}
+                {o.recipient ? ` · ${t('accountDetail.outbox.to', { username: o.recipient })}` : ''}
+              </span>
+              <p className="mt-0.5 leading-snug whitespace-pre-line break-words">{o.text}</p>
+              {o.quickReplies?.length ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5" aria-hidden>
+                  {o.quickReplies.map((q) => (
+                    <span key={q.payload} className="rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-xs font-medium text-primary">
+                      {q.title}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <TapButtons slug={slug} accountId={accountId} item={o} onSent={onSent} />
             </li>
           ))}
         </ol>
@@ -146,7 +197,7 @@ export function AccountDetail({ slug, accountId, canManage }: { slug: string; ac
         {d.practice ? (
           <div className="grid gap-6">
             <PracticeComposer slug={slug} accountId={accountId} posts={d.posts} onSent={refresh} />
-            <Outbox detail={d} />
+            <Outbox slug={slug} accountId={accountId} detail={d} onSent={refresh} />
           </div>
         ) : null}
       </div>

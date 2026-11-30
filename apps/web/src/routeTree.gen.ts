@@ -31,6 +31,9 @@ import { Route as WWorkspaceIndexRouteImport } from './routes/w/$workspace/index
 import { Route as WWorkspaceAccountsRouteImport } from './routes/w/$workspace/accounts'
 import { Route as WWorkspaceSettingsRouteImport } from './routes/w/$workspace/settings'
 import { Route as WWorkspaceAccountsAccountIdRouteImport } from './routes/w/$workspace/accounts_.$accountId'
+import { Route as WWorkspaceAutomationsIndexRouteImport } from './routes/w/$workspace/automations/index'
+import { Route as WWorkspaceAutomationsAutomationIdRouteImport } from './routes/w/$workspace/automations/$automationId'
+import { Route as WWorkspaceAutomationsNewRouteImport } from './routes/w/$workspace/automations/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -143,6 +146,24 @@ const WWorkspaceAccountsAccountIdRoute =
     path: '/accounts/$accountId',
     getParentRoute: () => WWorkspaceRouteRoute,
   } as any)
+const WWorkspaceAutomationsIndexRoute =
+  WWorkspaceAutomationsIndexRouteImport.update({
+    id: '/automations/',
+    path: '/automations/',
+    getParentRoute: () => WWorkspaceRouteRoute,
+  } as any)
+const WWorkspaceAutomationsAutomationIdRoute =
+  WWorkspaceAutomationsAutomationIdRouteImport.update({
+    id: '/automations/$automationId',
+    path: '/automations/$automationId',
+    getParentRoute: () => WWorkspaceRouteRoute,
+  } as any)
+const WWorkspaceAutomationsNewRoute =
+  WWorkspaceAutomationsNewRouteImport.update({
+    id: '/automations/new',
+    path: '/automations/new',
+    getParentRoute: () => WWorkspaceRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -167,6 +188,9 @@ export interface FileRoutesByFullPath {
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
   '/w/$workspace/accounts/$accountId': typeof WWorkspaceAccountsAccountIdRoute
+  '/w/$workspace/automations/$automationId': typeof WWorkspaceAutomationsAutomationIdRoute
+  '/w/$workspace/automations/new': typeof WWorkspaceAutomationsNewRoute
+  '/w/$workspace/automations/': typeof WWorkspaceAutomationsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -190,6 +214,9 @@ export interface FileRoutesByTo {
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace': typeof WWorkspaceIndexRoute
   '/w/$workspace/accounts/$accountId': typeof WWorkspaceAccountsAccountIdRoute
+  '/w/$workspace/automations/$automationId': typeof WWorkspaceAutomationsAutomationIdRoute
+  '/w/$workspace/automations/new': typeof WWorkspaceAutomationsNewRoute
+  '/w/$workspace/automations': typeof WWorkspaceAutomationsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -215,6 +242,9 @@ export interface FileRoutesById {
   '/w/$workspace/settings': typeof WWorkspaceSettingsRoute
   '/w/$workspace/': typeof WWorkspaceIndexRoute
   '/w/$workspace/accounts_/$accountId': typeof WWorkspaceAccountsAccountIdRoute
+  '/w/$workspace/automations/$automationId': typeof WWorkspaceAutomationsAutomationIdRoute
+  '/w/$workspace/automations/new': typeof WWorkspaceAutomationsNewRoute
+  '/w/$workspace/automations/': typeof WWorkspaceAutomationsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,6 +271,9 @@ export interface FileRouteTypes {
     | '/w/$workspace/settings'
     | '/w/$workspace/'
     | '/w/$workspace/accounts/$accountId'
+    | '/w/$workspace/automations/$automationId'
+    | '/w/$workspace/automations/new'
+    | '/w/$workspace/automations/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -264,6 +297,9 @@ export interface FileRouteTypes {
     | '/w/$workspace/settings'
     | '/w/$workspace'
     | '/w/$workspace/accounts/$accountId'
+    | '/w/$workspace/automations/$automationId'
+    | '/w/$workspace/automations/new'
+    | '/w/$workspace/automations'
   id:
     | '__root__'
     | '/'
@@ -288,6 +324,9 @@ export interface FileRouteTypes {
     | '/w/$workspace/settings'
     | '/w/$workspace/'
     | '/w/$workspace/accounts_/$accountId'
+    | '/w/$workspace/automations/$automationId'
+    | '/w/$workspace/automations/new'
+    | '/w/$workspace/automations/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -467,6 +506,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceAccountsAccountIdRouteImport
       parentRoute: typeof WWorkspaceRouteRoute
     }
+    '/w/$workspace/automations/': {
+      id: '/w/$workspace/automations/'
+      path: '/automations'
+      fullPath: '/w/$workspace/automations/'
+      preLoaderRoute: typeof WWorkspaceAutomationsIndexRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
+    '/w/$workspace/automations/$automationId': {
+      id: '/w/$workspace/automations/$automationId'
+      path: '/automations/$automationId'
+      fullPath: '/w/$workspace/automations/$automationId'
+      preLoaderRoute: typeof WWorkspaceAutomationsAutomationIdRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
+    '/w/$workspace/automations/new': {
+      id: '/w/$workspace/automations/new'
+      path: '/automations/new'
+      fullPath: '/w/$workspace/automations/new'
+      preLoaderRoute: typeof WWorkspaceAutomationsNewRouteImport
+      parentRoute: typeof WWorkspaceRouteRoute
+    }
   }
 }
 
@@ -475,6 +535,9 @@ interface WWorkspaceRouteRouteChildren {
   WWorkspaceSettingsRoute: typeof WWorkspaceSettingsRoute
   WWorkspaceIndexRoute: typeof WWorkspaceIndexRoute
   WWorkspaceAccountsAccountIdRoute: typeof WWorkspaceAccountsAccountIdRoute
+  WWorkspaceAutomationsAutomationIdRoute: typeof WWorkspaceAutomationsAutomationIdRoute
+  WWorkspaceAutomationsNewRoute: typeof WWorkspaceAutomationsNewRoute
+  WWorkspaceAutomationsIndexRoute: typeof WWorkspaceAutomationsIndexRoute
 }
 
 const WWorkspaceRouteRouteChildren: WWorkspaceRouteRouteChildren = {
@@ -482,6 +545,10 @@ const WWorkspaceRouteRouteChildren: WWorkspaceRouteRouteChildren = {
   WWorkspaceSettingsRoute: WWorkspaceSettingsRoute,
   WWorkspaceIndexRoute: WWorkspaceIndexRoute,
   WWorkspaceAccountsAccountIdRoute: WWorkspaceAccountsAccountIdRoute,
+  WWorkspaceAutomationsAutomationIdRoute:
+    WWorkspaceAutomationsAutomationIdRoute,
+  WWorkspaceAutomationsNewRoute: WWorkspaceAutomationsNewRoute,
+  WWorkspaceAutomationsIndexRoute: WWorkspaceAutomationsIndexRoute,
 }
 
 const WWorkspaceRouteRouteWithChildren = WWorkspaceRouteRoute._addFileChildren(

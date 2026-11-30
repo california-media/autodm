@@ -33,11 +33,12 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: en.nav.overview })).toHaveAttribute('href', '/w/maya')
     expect(screen.getByRole('link', { name: en.nav.accounts })).toHaveAttribute('href', '/w/maya/accounts')
     expect(screen.getByRole('link', { name: en.nav.settings })).toHaveAttribute('href', '/w/maya/settings')
+    expect(screen.getByRole('link', { name: en.nav.automations })).toHaveAttribute('href', '/w/maya/automations')
   })
 
   it('shows later sections as "Soon" without making them clickable', async () => {
     await renderWithRouter(<SidebarNav slug="maya" />)
-    for (const label of [en.nav.inbox, en.nav.automations, en.nav.billing]) {
+    for (const label of [en.nav.inbox, en.nav.aiAgent, en.nav.billing]) {
       expect(screen.queryByRole('link', { name: new RegExp(label) })).toBeNull()
       const item = screen.getByText(label).closest('[aria-disabled="true"]')
       expect(item).not.toBeNull()

@@ -60,7 +60,10 @@ export const outboxItemSchema = z.object({
   id: z.string(),
   kind: z.enum(['public_reply', 'private_reply', 'dm']),
   to: z.string(),
+  /** The practice person's username, when known (for "tap as them"). */
+  recipient: z.string().nullable(),
   text: z.string(),
+  quickReplies: z.array(z.object({ title: z.string(), payload: z.string() })).nullable(),
   createdAt: z.iso.datetime(),
 })
 
@@ -85,3 +88,14 @@ export type Comment = z.infer<typeof commentSchema>
 export type OutboxItem = z.infer<typeof outboxItemSchema>
 export type AccountDetail = z.infer<typeof accountDetailSchema>
 export type PracticeComment = z.infer<typeof practiceCommentSchema>
+
+/** A practice person messaging the account, or tapping a button AutoDM sent them. */
+export const practiceMessageSchema = z.object({
+  accountId: z.string().regex(/^[0-9a-f]{24}$/i, 'Unknown account'),
+  username: z.string().regex(/^[a-z0-9._]{3,30}$/, 'Use 3–30 lowercase letters, numbers, dots or underscores'),
+  text: z.string().trim().min(1, 'Write a message').max(1000),
+  payload: z.string().max(200).optional(),
+  /** Practice only: the person follows the account before tapping. */
+  follow: z.boolean().optional(),
+})
+export type PracticeMessage = z.infer<typeof practiceMessageSchema>

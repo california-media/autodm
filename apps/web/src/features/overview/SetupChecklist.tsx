@@ -8,10 +8,10 @@ import { cn } from '../../lib/cn.ts'
 type Checklist = Overview['checklist']
 
 const STEPS = [
-  { key: 'connect', done: (c: Checklist) => c.accountConnected, available: true },
-  { key: 'create', done: (c: Checklist) => c.automationCreated, available: false },
-  { key: 'test', done: (c: Checklist) => c.automationTested, available: false },
-  { key: 'activate', done: (c: Checklist) => c.automationActive, available: false },
+  { key: 'connect', done: (c: Checklist) => c.accountConnected, to: '/w/$workspace/accounts' },
+  { key: 'create', done: (c: Checklist) => c.automationCreated, to: '/w/$workspace/automations/new' },
+  { key: 'test', done: (c: Checklist) => c.automationTested, to: '/w/$workspace/automations' },
+  { key: 'activate', done: (c: Checklist) => c.automationActive, to: '/w/$workspace/automations' },
 ] as const
 
 /** The four steps from the spec's overview: connect → create → test → activate. */
@@ -37,19 +37,21 @@ export function SetupChecklist({ slug, checklist }: { slug: string; checklist: C
       <ol className="divide-y">
         {STEPS.map((step, i) => {
           const done = step.done(checklist)
+          // A step is ready once the one before it is done; later steps wait quietly.
+          const ready = !done && (i === 0 || STEPS[i - 1]?.done(checklist) === true)
           return (
             <li key={step.key} className="flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-5 sm:flex-nowrap sm:px-6">
               <span
                 aria-hidden
                 className={cn(
                   'mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-[0.8125rem] font-semibold',
-                  done ? 'bg-success text-white' : step.available ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground',
+                  done ? 'bg-success text-white' : ready ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground',
                 )}
               >
                 {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <h3 className={cn('font-medium', !step.available && !done && 'text-muted-foreground')}>
+                <h3 className={cn('font-medium', !ready && !done && 'text-muted-foreground')}>
                   {t(`overview.setup.steps.${step.key}.title`)}
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(`overview.setup.steps.${step.key}.body`)}</p>
@@ -57,13 +59,11 @@ export function SetupChecklist({ slug, checklist }: { slug: string; checklist: C
               <div className="shrink-0 basis-full ps-11 sm:basis-auto sm:self-center sm:ps-0">
                 {done ? (
                   <span className="text-sm font-medium text-success">{t('overview.setup.done')}</span>
-                ) : step.key === 'connect' ? (
-                  <Link to="/w/$workspace/accounts" params={{ workspace: slug }} className={buttonVariants({ size: 'sm' })}>
-                    {t('overview.setup.steps.connect.action')}
+                ) : ready ? (
+                  <Link to={step.to} params={{ workspace: slug }} className={buttonVariants({ size: 'sm' })}>
+                    {t(`overview.setup.steps.${step.key}.action`)}
                   </Link>
-                ) : (
-                  <span className="text-sm text-muted-foreground">{t('overview.setup.soon')}</span>
-                )}
+                ) : null}
               </div>
             </li>
           )
