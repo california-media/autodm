@@ -23,12 +23,23 @@ function StepIcon({ step }: { step: AutomationRun['log'][number] }) {
 }
 
 /** The newest runs, each told as a short story: who commented, then one plain sentence per step. */
-export function RunLog({ slug, automationId, practiceAccountId }: { slug: string; automationId: string; practiceAccountId?: string | undefined }) {
+export function RunLog({
+  slug,
+  automationId,
+  practiceAccountId,
+  titleHidden,
+}: {
+  slug: string
+  automationId: string
+  practiceAccountId?: string | undefined
+  /** When a tab already names the section. */
+  titleHidden?: boolean
+}) {
   const { t } = useTranslation()
   const runs = useQuery({ ...automationRunsQuery(slug, automationId), refetchInterval: 4000, refetchIntervalInBackground: false })
   return (
     <section aria-labelledby="runs-title" className="grid gap-4">
-      <h2 id="runs-title" className="font-semibold tracking-tight">
+      <h2 id="runs-title" className={titleHidden ? 'sr-only' : 'font-semibold tracking-tight'}>
         {t('automations.runs.title')}
       </h2>
       {!runs.data ? (

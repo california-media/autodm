@@ -620,6 +620,11 @@
       "fan": "a.follower",
       "inbox": "In their inbox",
       "tapped": "(they tap the button)"
-    }
+    },
+    "tabs": {
+      "runs": "Recent runs",
+      "edit": "Settings"
+    },
+    "version": "Version {{n}}"
   }
 }

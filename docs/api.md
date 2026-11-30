@@ -88,6 +88,25 @@ The `state` value is random, single-use, valid for 10 minutes, and bound to the 
 | `GET /v1/w/:workspace/accounts/:id` | member | `{ account, practice, posts[], comments[] (newest 30), outbox[] (practice only) }` |
 | `POST /v1/w/:workspace/accounts/:id/posts/sync` | manage | `{ synced }` |
 | `POST /v1/w/:workspace/practice/comments` | member, practice accounts only | body `{ accountId, postId, username, text }` → `202 { accepted }`. The comment is signed like an Instagram webhook and goes through the real ingestion pipeline. |
+| `POST /v1/w/:workspace/practice/messages` | member, practice accounts only | body `{ accountId, username, text, payload?, follow? }` → `202 { accepted }`. The practice person sends a message, or taps a button AutoDM sent them (`payload` = the quick reply's payload). With `follow: true`, they start following the account first, so the follower check says "following". |
+
+Each outbox item also has `recipient` (the practice person's username, or `null`) and `quickReplies` (`[{ title, payload }]` or `null`).
+
+### Automations (spec §10.6)
+
+| Method and path | Who | Response |
+|---|---|---|
+| `GET /v1/w/:workspace/automations` | member | `{ automations: [{ id, name, status, accountId, account { username, practice } \| null, trigger { anyComment, keywords[], posts: 'all' \| n }, hasUnpublishedChanges, stats { runs, completed, skipped, failed }, updatedAt }] }`, oldest first (the order in which they win) |
+| `POST /v1/w/:workspace/automations` | manage | body = simple form (`simpleAutomationSchema`) → `201 { id }`, status `draft`; audits `automation.created` |
+| `GET /v1/w/:workspace/automations/:id` | member | `{ automation { id, name, status, form, activeVersion, stats, createdAt, updatedAt }, hasUnpublishedChanges, overlaps[] }`. `overlaps` names other live automations on the same account that could answer the same comments. |
+| `PUT /v1/w/:workspace/automations/:id` | manage | body = simple form → `204`. Edits the draft only; a live automation keeps running its active version. |
+| `POST /v1/w/:workspace/automations/:id/activate` | manage | `{ version }`. Checks the account is connected and can do what the form asks, compiles the graph and stores a new immutable version. Audits `automation.activated`. |
+| `POST /v1/w/:workspace/automations/:id/pause` · `…/resume` | manage | `204`. Runs already waiting for a tap still finish. |
+| `POST /v1/w/:workspace/automations/:id/duplicate` | manage | `201 { id }` ("Copy of …", draft) |
+| `DELETE /v1/w/:workspace/automations/:id` | manage | `204`. Archives: hidden everywhere, never matched again, run history kept. |
+| `GET /v1/w/:workspace/automations/:id/runs` | member | newest 50 `{ runs: [{ id, status, error, contact { username }, comment { text } \| null, createdAt, log: [{ nodeId, kind, status, reason?, text?, result?, at }] }] }` |
+
+Validation errors are `400 validation_failed`, with `details.issues` (form fields) or `details.reason` (`account_not_active`, `capability_missing`, `invalid_status`).
 
 ## Platform webhooks and Meta callbacks (outside `/v1`)
 

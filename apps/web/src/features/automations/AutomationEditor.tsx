@@ -25,7 +25,6 @@ import { KeywordInput } from './KeywordInput.tsx'
 import { AutomationPreview } from './Preview.tsx'
 import { automationQuery, automationsKey } from './queries.ts'
 import { ReplyVariants } from './ReplyVariants.tsx'
-import { StatusBadge } from './StatusBadge.tsx'
 
 type Errors = Record<string, string>
 
@@ -514,12 +513,6 @@ function EditorForm({
         )}
       </form>
       <aside className="grid gap-4 lg:sticky lg:top-6">
-        {status ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <StatusBadge status={status} />
-            {detail?.automation.activeVersion ? <span>v{detail.automation.activeVersion}</span> : null}
-          </div>
-        ) : null}
         <AutomationPreview form={form} username={account?.username ?? 'you'} />
       </aside>
     </div>

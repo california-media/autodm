@@ -23,7 +23,7 @@ test('dark preference applies before paint', async ({ browser }) => {
 })
 
 test('deep SPA link falls back to the app shell', async ({ page }) => {
-  await page.goto('/w/demo/automations')
+  await page.goto('/w/demo/no-such-page')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.notFound.title)
 })
 

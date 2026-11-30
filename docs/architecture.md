@@ -92,12 +92,41 @@ Instagram ──POST /webhooks/instagram──► verify X-Hub-Signature-256 (ra
 worker: event.process ─► find the workspace owning the account (ids only)
                          echo / own message → ignored · own comment → stored with isOwn (no contact)
                          comment → comments + contacts · DM / button tap → contact.lastInboundAt
-                         → Phase 4: automation matching
+                         → automation engine (below)
 daily cron ─► renew access keys expiring within 10 days (refusal → account "Needs reconnecting")
-connect ─► account.setup job: subscribe to events (best effort) + load recent posts
+            retry event sign-up for accounts with webhookSubscribed: false
+connect ─► account.setup job: subscribe to events (records webhookSubscribed) + load recent posts
 ```
 
 - **Providers** (`packages/core/src/providers`) implement `SocialProvider` (spec §9.1).
   - **Instagram** (`instagram/instagram.ts`) is built against Meta's documented Instagram-Login endpoints and tested with recorded payloads. It is verified live during the deploy spike.
   - **The practice account** (`mock.ts`) uses the same payload shapes. Its "sends" go to `practice_outbox`, and its posts are three fixed samples.
 - **Worker retries.** Retryable failures (rate limits, outages) are delayed with exponential backoff and jitter (`ChangeMessageVisibility`). Permanent failures (bad data, revoked access) are acknowledged and logged.
+
+## Automations (Phase 4a)
+
+```
+event.process ─► processEvent ─► handleProcessedEvent
+  comment (not own) ─► startRunsForComment
+      live automations on the account, oldest first; first whose posts + keywords match wins
+      insert automation_runs (unique per automation+comment and per person+post) → enqueue run.step
+  DM / quick-reply tap ─► resumeRunsForInbound
+      payload autodm:<runId>:<nodeId> → that run if it is waiting there for this person
+      plain message → this person's newest waiting run ("a typed reply counts as a tap")
+      → cursor moves along the `tapped` edge → enqueue run.step
+run.step ─► executeRun (lease: one worker per run; busy lease → throw so the queue retries)
+  walk the version graph from the cursor, saving the cursor after every node (≤ 25 steps)
+  public_reply / private_reply / send_message:
+      run_steps already sent for this visit? skip
+      policy (account active, trial active, not opted out, private reply ≤ 7 days and once per
+        comment, DM only within 24 h of their last message) → refusal = skipped_policy + reason
+      hourly rate limit per account (Instagram 200 public / 750 private / 750 DM; practice: none)
+        → over: re-queue run.step with a delay ≤ 900 s, never drop
+      record sending → platform call → record sent (retryable error → queue retry; permanent → run failed)
+  wait_for_tap → status waiting · follow_check → following / not_following / unknown edge · end → completed
+```
+
+- **Simple mode → graph.** `compileSimple` (`packages/shared/src/automations/compile.ts`) turns the form into `trigger → [public_reply] → private_reply → end`, or, with the follower check, `private_reply(button) → wait_for_tap → follow_check → send_message`, with a nudge that loops back to the same wait. `validateGraph` rejects graphs with no single trigger, dangling edges, more than 25 nodes, or a loop that doesn't wait for the person.
+- **Versions.** Activating stores an immutable `automation_versions` document and copies the trigger onto the automation for matching. Edits change only the draft. Runs always finish on the version they started with.
+- **Follow-gate.** Instagram reveals follow status only after the person interacts. So the private reply carries a quick reply whose payload names the run and the wait node, and the check runs once per tap. When Instagram can't tell, the run takes the owner's fallback and the log says "Follow status unavailable".
+- **Practice account.** Sends land in `practice_outbox`. The account page lets the owner tap a button as the person, or "follow, then tap". The follow check reads `contacts.practiceFollowing`, then falls back to the `_follower` / `_nonfollower` username rule.
