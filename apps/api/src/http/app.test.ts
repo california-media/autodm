@@ -178,6 +178,14 @@ describe('request bodies', () => {
     })
     expect(json.status).toBe(201)
   })
+
+  it('accept an empty body a proxy re-sent as chunked, but still reject chunked non-JSON content (live tunnel)', async () => {
+    const { app } = makeApp()
+    const empty = await app.request('/v1/spike/pings', { method: 'POST', headers: { ...fromApp, 'transfer-encoding': 'chunked' }, body: '' })
+    expect(empty.status).toBe(201)
+    const text = await app.request('/v1/spike/pings', { method: 'POST', headers: { ...fromApp, 'transfer-encoding': 'chunked' }, body: 'hi' })
+    expect(text.status).toBe(415)
+  })
 })
 
 describe('errors', () => {
