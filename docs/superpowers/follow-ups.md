@@ -120,3 +120,16 @@ Each line is the decision, the reason, and what it costs if wrong.
   - a `missing_step` on resume skips `stats.failed`;
   - the `opts` ternary in `worker.ts` is dead code.
 - **Web bundle:** the main chunk is 187 KB gzip against a 200 KB budget (existing framework code).
+
+## Go live on Instagram: before Meta App Review
+
+- `/privacy` must name Instagram and list the Instagram data stored (profile, posts, comments, messages sent), why, and for how long.
+- Automate the 12-month retention `/privacy` promises: a daily job deleting older comments, contacts and outbox items.
+- Live-test checks:
+  - quick-reply buttons in private replies;
+  - commenter id equal to messaging id;
+  - which id the deauthorize callback carries;
+  - the "already replied" error text;
+  - whether comment webhooks arrive for testers on a Live app with Standard Access.
+
+  Fallback if they don't arrive: comment polling.

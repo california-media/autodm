@@ -9,6 +9,12 @@ Two pieces, one domain:
 
 Both must sit under the **same registrable domain** so the login cookie (`Domain=.<domain>`) is first-party.
 
+For the owner's step-by-step version, see [go-live-guide.md](go-live-guide.md). The helpers below shorten this runbook:
+
+- `npm run golive:params -- --stage prod --file .env.production [--apply]` validates the settings exactly as the Lambdas will (template: `.env.production.example`), writes the SSM parameters, and prints the `cdk deploy` command;
+- `npm run golive:site -- --api https://api.<domain>` builds and zips the website for Hostinger;
+- `npm run golive:check -- --api … --app … --token …` runs the post-deploy checks.
+
 ## One-time setup
 
 1. **Atlas.** Create a free M0 cluster in the region closest to your users that offers M0. Use the **same AWS region** for the stack below.

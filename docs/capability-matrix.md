@@ -22,6 +22,11 @@ Legend: ✅ official and available · ⚠️ restricted (approval, paid, regiona
 
 - **Instagram rate limits.** Meta publishes per-account limits on its messaging rate-limit page. Secondary sources cite about 750 private replies per hour per account and about 100 text sends per second; "200 DMs per hour" is not an official Meta figure. Confirm the numbers in Phase 3 and record them below. The engine queues anything over the limit and never drops it.
 - **YouTube quota.** The default is 10,000 units per day per Google Cloud project, shared by all customers. At 50 units per reply that is roughly 200 replies a day platform-wide until Google approves an increase.
+- **Access stages (checked 2026-11-30).**
+  - Before App Review (Standard Access), the Instagram API only works with Instagram accounts that have a role on the Meta app (testers).
+  - Private replies and messages to ordinary commenters need **Advanced Access**, which requires App Review and Business Verification.
+  - Meta sends comment webhooks only to apps in **Live** mode. Its docs also list Advanced Access for comment webhooks, so confirm during the live test whether testers' comments arrive before approval.
+  - Sources: [webhooks](https://developers.facebook.com/docs/instagram-platform/webhooks), [comment moderation](https://developers.facebook.com/docs/instagram-platform/comment-moderation), [App Review](https://developers.facebook.com/docs/instagram-platform/app-review).
 - **Order of work.** Instagram → Facebook → WhatsApp → YouTube. TikTok, LinkedIn and X stay "Coming soon", with the reason shown, until access is approved.
 
 ## Verification log

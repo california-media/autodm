@@ -1,0 +1,130 @@
+# Going live on Instagram: step-by-step for the owner
+
+This guide gets AutoDM answering comments on your real Instagram. It is written for you, the owner, not a developer. Wherever it says "send to your developer", that means me, through a safe channel (a password manager share, never plain email or chat).
+
+Meta changes its menus from time to time. If a button name below doesn't match exactly, look for the closest one, or send a screenshot.
+
+There are two stages:
+
+| Stage | Who gets the automatic reply and DM | Meta approval needed? |
+|---|---|---|
+| **1. Testing** | Only Instagram accounts you add to your Meta app as **testers** (your own, plus a second account of yours or a friend's) | No |
+| **2. Everyone** | Anyone who comments | Yes: **Business Verification** and **App Review** (Meta's timeline, usually days to weeks) |
+
+Start Business Verification (stage 2, step 1) on day one. It runs in the background while you do stage 1.
+
+---
+
+## Stage 1: testing with your own accounts
+
+### 1. Make your Instagram a Professional account (5 minutes)
+
+Instagram app → your profile → ☰ menu → **Settings and privacy** → **Account type and tools** → **Switch to professional account** → choose **Creator** or **Business**.
+
+The account must be **public**: Meta only sends comments from public accounts.
+
+You'll also need a **second Instagram account** to comment from while testing. A second account of yours or a friend's account both work.
+
+### 2. Create the Meta app (20 minutes)
+
+1. Go to **developers.facebook.com**, sign in with Facebook and register as a developer if asked.
+2. **My Apps** → **Create app**.
+3. When asked what the app should do, choose **Manage messaging and content on Instagram** (sometimes called the "Instagram" use case).
+4. Name it, for example "AutoDM", and use your business email.
+5. Open **Instagram** → **API setup with Instagram login**. On that page:
+   - Copy the **Instagram app ID** and **Instagram app secret** (click "Show"). These are not the IDs under Settings → Basic. Send both to your developer.
+   - Under **Generate access tokens** → **Add account**, add your Instagram account (the one from step 1).
+
+### 3. Add your testers (10 minutes)
+
+1. In the Meta app: **App roles** → **Roles** → **Add people** → **Instagram Tester**. Add your own Instagram username and the second account's username.
+2. Each tester accepts the invite **in Instagram**: open Instagram on the web (instagram.com) → **Settings** → **Apps and websites** → **Tester invites** → **Accept**.
+
+Until Meta approves the app (stage 2), only these accounts can get AutoDM's messages.
+
+### 4. Accounts for hosting (30–45 minutes)
+
+Create these and send your developer what's listed:
+
+| Create | Where | Send to your developer |
+|---|---|---|
+| **AWS account** | aws.amazon.com. Turn on a **budget alert** (Billing → Budgets, for example $10). | An access key for deployment (your developer will tell you which permissions) |
+| **MongoDB Atlas**, free cluster | mongodb.com/atlas. Choose the region your developer suggests. | The connection string (`mongodb+srv://…`) |
+| **Two subdomains** on your Hostinger domain | hPanel → Domains → Subdomains: `app.yourdomain.com` and `api.yourdomain.com` | Hostinger File Manager or SFTP access, and DNS access |
+| **A mailbox** for sign-up emails | hPanel → Emails: for example `no-reply@yourdomain.com` | The mailbox password |
+
+Your developer then:
+1. fills in the settings file;
+2. checks it with `npm run golive:params`;
+3. puts the secrets in AWS (`--apply`);
+4. deploys;
+5. uploads the website (`npm run golive:site`);
+6. runs `npm run golive:check`, which must be all ✓ before you go on.
+
+### 5. Connect Meta to AutoDM (10 minutes, together with your developer)
+
+In the Meta app, **Instagram** → **API setup with Instagram login**:
+
+- **Configure webhooks**:
+  - Callback URL: `https://api.yourdomain.com/webhooks/instagram`
+  - Verify token: the value your developer gives you
+  - Click **Verify and save**, then switch on the fields **comments**, **messages** and **messaging_postbacks**
+- **Set up Instagram business login** → redirect URL: `https://api.yourdomain.com/v1/oauth/instagram/callback`
+
+**App settings** → **Basic**:
+
+- Privacy policy URL: `https://app.yourdomain.com/privacy`
+- Terms of service URL: `https://app.yourdomain.com/terms`
+- Data deletion: choose "Data deletion callback URL" → `https://api.yourdomain.com/meta/data-deletion`
+- Deauthorize callback URL (under Instagram login settings): `https://api.yourdomain.com/meta/deauthorize`
+- App icon (1024×1024) and category ("Business and pages" or similar)
+
+Then switch the app from **Development** to **Live** (the toggle at the top of the dashboard). Meta only sends comment notifications to Live apps. Going Live does **not** need App Review.
+
+### 6. Try it (10 minutes)
+
+1. Open `https://app.yourdomain.com`, create your account and workspace, then **Connected accounts** → **Add account** → **Instagram**, and allow everything Instagram asks.
+2. Open the account. The **Comments** card says "No comments received yet".
+3. **Automations** → **New automation**. Keep PRICE as the word, write your reply and message, then **Create and turn on**.
+4. From your **second account** (a tester), comment `PRICE` on one of your Reels.
+5. Within seconds you should see:
+   - the public reply under the comment;
+   - the private message in the second account's Instagram inbox;
+   - on the account page, "Comments are arriving";
+   - in the automation's **Recent runs**, each step listed.
+
+### If something doesn't work
+
+The account page and the run log say what went wrong in plain words. The common ones:
+
+| AutoDM says | What to do |
+|---|---|
+| "No comments received yet" (after a tester commented) | Check the app is **Live**; the webhook fields **comments** and **messages** are switched on; the commenter is an accepted **tester**; your account is **public**. |
+| "Meta hasn't approved messaging for everyone yet…" | Expected in stage 1 for people who aren't testers. Fixed by stage 2. |
+| "Instagram no longer accepts AutoDM's access" | Connected accounts → **Reconnect**. |
+| "Instagram didn't accept AutoDM's request to receive comments" | Click **Try again** on the account page. If it repeats, send your developer the code shown. |
+| A run says "Skipped: the comment is older than 7 days" | Instagram only allows private replies within 7 days of a comment. Comment again. |
+
+---
+
+## Stage 2: everyone
+
+### 1. Business Verification (start on day one)
+
+Meta Business Suite → **Settings** → **Business info** (or Security Center) → **Start verification**. You'll need:
+- your legal business name and address, exactly as they appear on your documents;
+- a business document, for example a trade licence or certificate of incorporation, plus a utility bill or bank statement with the same name and address;
+- a business phone number or email Meta can contact, and a website on your domain.
+
+Meta usually answers in a few days. It sometimes asks for more documents.
+
+### 2. App Review
+
+Once stage 1 works and Business Verification is approved, submit App Review in the Meta app (**App Review** → **Permissions and features**) for:
+- `instagram_business_basic`
+- `instagram_business_manage_comments`
+- `instagram_business_manage_messages`
+
+Ask for **Advanced Access** for each. Everything Meta asks for (the text for each permission, the screen recording script and the test login) is prepared in **[meta-app-review.md](meta-app-review.md)**: copy, paste and record.
+
+When Meta approves, AutoDM answers everyone who comments. Nothing changes in AutoDM itself.
