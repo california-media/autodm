@@ -72,14 +72,15 @@ export async function findMembership(data: DataAccess, slug: string, userId: str
   }
 }
 
-export function toWorkspace(m: Membership, now = new Date()): Workspace {
+export function toWorkspace(m: Membership, opts: { billing: boolean; now?: Date } = { billing: false }): Workspace {
   return {
     id: m.orgId.toHexString(),
     slug: m.slug,
     name: m.name,
     timezone: m.timezone,
     role: m.role,
-    trial: trialStatus(m.trialEndsAt, now),
+    trial: trialStatus(m.trialEndsAt, opts.now ?? new Date()),
+    billing: opts.billing,
   }
 }
 

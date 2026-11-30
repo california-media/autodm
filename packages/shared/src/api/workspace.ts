@@ -17,6 +17,8 @@ export const workspaceSchema = z.object({
   timezone: z.string(),
   role: roleSchema,
   trial: trialSchema,
+  /** Billing exists on this deployment: show the trial and enforce it. */
+  billing: z.boolean().default(false),
 })
 
 export const workspaceSummarySchema = z.object({

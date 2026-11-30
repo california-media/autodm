@@ -18,7 +18,7 @@ function SidebarBody({ workspace, onNavigate }: { workspace: Workspace; onNaviga
         <SidebarNav slug={workspace.slug} {...(onNavigate ? { onNavigate } : {})} />
       </div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-        <TrialPill trial={workspace.trial} />
+        {workspace.billing ? <TrialPill trial={workspace.trial} /> : null}
         <UserMenu />
       </div>
     </div>
@@ -54,7 +54,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
 
       <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
         <div className="mx-auto max-w-5xl">
-          <TrialBanner trial={workspace.trial} />
+          {workspace.billing ? <TrialBanner trial={workspace.trial} /> : null}
           {children}
         </div>
       </main>

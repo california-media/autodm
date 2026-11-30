@@ -142,7 +142,7 @@ async function loadContext(deps: EngineDeps, scope: TenantScope, run: RunDoc, no
     scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: run.accountId }),
     scope.collection<Contact>('contacts').findOne({ _id: run.contactId }),
     scope.collection<Comment>('comments').findOne({ _id: run.commentDocId }),
-    workspaceCanSend(deps.data, scope.orgId, now),
+    workspaceCanSend(deps.data, scope.orgId, now, { billing: deps.env.BILLING_ENABLED }),
   ])
   if (!version) return 'missing_version'
   if (!account) return 'account_disconnected'

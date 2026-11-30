@@ -32,7 +32,8 @@ test('a new customer signs up, connects Instagram and manages their workspace', 
   // Overview reflects the connection and the trial.
   await page.getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByText('1 of 4 done')).toBeVisible()
-  await expect(page.getByText('14 days left in your trial')).toBeVisible()
+  // No pricing yet (BILLING_ENABLED off): no trial countdown.
+  await expect(page.getByText(/left in your trial/)).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Inbox/ })).toHaveCount(0)
   await expect(page.locator('[aria-disabled="true"]', { hasText: 'Inbox' })).toContainText('Soon')
 

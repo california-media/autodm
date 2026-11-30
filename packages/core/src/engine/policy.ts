@@ -47,8 +47,9 @@ export function checkPolicy(p: PolicyInput): { ok: true } | { ok: false; reason:
   return { ok: true }
 }
 
-/** The workspace may send while its trial (or, from Phase 7, its plan) is active. */
-export async function workspaceCanSend(data: DataAccess, orgId: ObjectId, now: Date): Promise<boolean> {
+/** The workspace may send while its trial (or, later, its plan) is active. Without billing, always. */
+export async function workspaceCanSend(data: DataAccess, orgId: ObjectId, now: Date, opts: { billing: boolean }): Promise<boolean> {
+  if (!opts.billing) return true
   const org = await data.system<{ _id: ObjectId; trialEndsAt?: Date; createdAt?: Date }>('organization').findOne(
     { _id: orgId },
     { projection: { trialEndsAt: 1, createdAt: 1 } },

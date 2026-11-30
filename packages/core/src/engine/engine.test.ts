@@ -30,6 +30,16 @@ const env = loadEnv({
   TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 1).toString('base64')}`,
   ENABLE_MOCK_PROVIDER: 'true',
 })
+const billingEnv = loadEnv({
+  APP_ORIGIN: 'https://app.example.test',
+  API_ORIGIN: 'https://api.example.test',
+  MONGODB_URI: 'mongodb://x',
+  BETTER_AUTH_SECRET: 's'.repeat(32),
+  TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 1).toString('base64')}`,
+  ENABLE_MOCK_PROVIDER: 'true',
+  BILLING_ENABLED: 'true',
+})
+let currentEnv = env
 const keyring = parseKeyring(env.TOKEN_ENCRYPTION_KEYS)
 const logger = createLogger({ level: 'fatal' })
 const DAY = 86_400_000
@@ -51,7 +61,7 @@ const queue = {
     queued.push(...jobs)
   },
 }
-const deps = (): EngineDeps => ({ data, env, keyring, logger, queue, limitsFor: () => limits, ...(providerOverride ? { providerFor: () => providerOverride as SocialProvider } : {}) })
+const deps = (): EngineDeps => ({ data, env: currentEnv, keyring, logger, queue, limitsFor: () => limits, ...(providerOverride ? { providerFor: () => providerOverride as SocialProvider } : {}) })
 
 /** Runs queued jobs (events and run steps) until only delayed ones remain. */
 async function drain() {
@@ -102,6 +112,7 @@ beforeEach(async () => {
   queued = []
   limits = {}
   providerOverride = undefined
+  currentEnv = env
   orgId = new ObjectId()
   scope = data.forOrg(orgId)
   await data.system('organization').insertOne({ _id: orgId, name: 'Maya', slug: `maya-${orgId.toHexString()}`, trialEndsAt: new Date(Date.now() + 14 * DAY), createdAt: new Date() })
@@ -328,6 +339,7 @@ describe('automation engine', () => {
     })
 
     it('lets the same person try again after a run that sent nothing (final review M4)', async () => {
+      currentEnv = billingEnv
       await automation()
       await data.system('organization').updateOne({ _id: orgId }, { $set: { trialEndsAt: new Date(Date.now() - DAY) } })
       await comment('tester', 'PRICE')
@@ -336,6 +348,16 @@ describe('automation engine', () => {
       await comment('tester', 'PRICE again')
       expect((await runs()).map((r) => r.status)).toEqual(['skipped', 'completed'])
     })
+  })
+
+  it('keeps replying after the trial date while billing is off (go-live)', async () => {
+    await automation()
+    await data.system('organization').updateOne({ _id: orgId }, { $set: { trialEndsAt: new Date(Date.now() - DAY) } })
+    await comment('after.trial', 'PRICE')
+    expect((await outbox()).map((o) => o.kind)).toEqual(['public_reply', 'private_reply'])
+    currentEnv = billingEnv
+    await comment('after.trial2', 'PRICE')
+    expect((await runs()).at(-1)?.log[0]).toMatchObject({ status: 'skipped_policy', reason: 'workspace_inactive' })
   })
 
   it('counts runs on the automation', async () => {

@@ -20,7 +20,7 @@ export function workspaceRoutes(deps: AppDeps) {
       return c.json(body)
     })
     .get('/w/:workspace', user, member, (c) => {
-      const body: Workspace = toWorkspace(c.get('tenant').membership)
+      const body: Workspace = toWorkspace(c.get('tenant').membership, { billing: deps.env.BILLING_ENABLED })
       return c.json(body)
     })
     .patch('/w/:workspace', user, manager, async (c) => {
@@ -36,7 +36,7 @@ export function workspaceRoutes(deps: AppDeps) {
       })
       const fresh = await findMembership(deps.data, tenant.slug, c.get('user').id)
       if (!fresh) throw new NotFoundError('Workspace not found')
-      const body: Workspace = toWorkspace(fresh)
+      const body: Workspace = toWorkspace(fresh, { billing: deps.env.BILLING_ENABLED })
       return c.json(body)
     })
     .get('/w/:workspace/overview', user, member, async (c) => {

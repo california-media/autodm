@@ -13,6 +13,7 @@ const workspace = {
   timezone: 'UTC',
   role: 'owner' as const,
   trial: { endsAt: '2026-12-12T00:00:00.000Z', daysLeft: 14, active: true },
+  billing: false,
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
