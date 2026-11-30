@@ -39,7 +39,14 @@ export default defineConfig({
     noFlashScript(),
     spaFallback(),
   ],
-  // Fixed port so AutoDM never lands on whatever another local project left free (5173/5174 are often taken).
-  server: { port: 5180, strictPort: true },
+  server: {
+    // Fixed port so AutoDM never lands on whatever another local project left free (5173/5174 are often taken).
+    port: 5180,
+    strictPort: true,
+    // Live Instagram testing from this computer: one secure tunnel address (cloudflared) serves the website and,
+    // through this proxy, the API, so Meta's login return and webhooks reach the local API on 8787.
+    allowedHosts: ['.trycloudflare.com'],
+    proxy: Object.fromEntries(['/v1', '/api', '/webhooks', '/meta'].map((path) => [path, 'http://localhost:8787'])),
+  },
   build: { manifest: true },
 })
