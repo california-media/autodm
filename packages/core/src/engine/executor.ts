@@ -56,6 +56,11 @@ interface RunContext {
   now: Date
 }
 
+/** The account's Instagram profile, opened by the "Visit profile" button. */
+export function profileUrl(username: string): string {
+  return `https://www.instagram.com/${encodeURIComponent(username)}/`
+}
+
 /** Public reply variants rotate by comment, so repeat comments don't get identical replies. */
 export function pickVariant(variants: string[], commentId: string): string {
   const n = createHash('sha256').update(commentId).digest().readUInt32BE(0)
@@ -190,8 +195,12 @@ async function finish(
 
 async function runNode(ctx: RunContext, node: GraphNode, attempt: number): Promise<Outcome> {
   const next = nextNodeId(ctx.graph, node.id)
-  const buttonFor = (title: string | undefined): OutboundMessage['quickReplies'] =>
-    title && next ? [{ title, payload: tapPayload(ctx.run._id.toHexString(), next) }] : undefined
+  // The tap AutoDM waits for, plus (optionally) a button that opens the account's own profile.
+  const buttonsFor = (tap: string | undefined, profile: string | undefined): OutboundMessage['buttons'] => {
+    if (!tap || !next) return undefined
+    const profileButton = profile && ctx.account.username ? [{ type: 'url' as const, title: profile, url: profileUrl(ctx.account.username) }] : []
+    return [...profileButton, { type: 'postback' as const, title: tap, payload: tapPayload(ctx.run._id.toHexString(), next) }]
+  }
 
   switch (node.type) {
     case 'trigger':
@@ -202,12 +211,12 @@ async function runNode(ctx: RunContext, node: GraphNode, attempt: number): Promi
     }
     case 'private_reply':
     case 'send_message': {
-      const quickReplies = buttonFor(node.config.button?.title)
-      const message = { text: messageWithLink(node.config.text, node.config.link), ...(quickReplies ? { quickReplies } : {}) }
+      const buttons = buttonsFor(node.config.button?.title, node.config.profileButton?.title)
+      const message = { text: messageWithLink(node.config.text, node.config.link), ...(buttons ? { buttons } : {}) }
       const out = await sendStep(ctx, node, attempt, node.type === 'private_reply' ? 'private_reply' : 'dm', message, next)
       // A message with a button that never arrived: waiting for its tap would let any later
       // message from this person resume the run. End it here instead.
-      if (quickReplies && out.kind === 'next' && out.log && out.log.status !== 'sent') return { kind: 'stop', log: out.log }
+      if (buttons && out.kind === 'next' && out.log && out.log.status !== 'sent') return { kind: 'stop', log: out.log }
       return out
     }
     case 'wait_for_tap':

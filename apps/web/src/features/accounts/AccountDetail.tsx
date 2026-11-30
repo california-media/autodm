@@ -2,7 +2,7 @@ import { accountDetailSchema } from '@autodm/shared'
 import type { AccountDetail as Detail, OutboxItem } from '@autodm/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronLeft, Hand, MessageCircle, RefreshCw, Send, UserPlus } from 'lucide-react'
+import { ChevronLeft, ExternalLink, Hand, MessageCircle, RefreshCw, Send, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Avatar } from '../../components/ui/avatar.tsx'
@@ -75,12 +75,14 @@ function TapButtons({ slug, accountId, item, onSent }: { slug: string; accountId
       }),
     onSuccess: onSent,
   })
-  if (!item.recipient || !item.quickReplies?.length) return null
+  // Taps come from the card's postback buttons (older sends used quick replies).
+  const taps = item.buttons?.flatMap((b) => (b.type === 'postback' ? [{ title: b.title, payload: b.payload }] : [])) ?? item.quickReplies ?? []
+  if (!item.recipient || !taps.length) return null
   return (
     <div className="mt-2.5 grid gap-2 border-t border-border/70 pt-2.5">
       <p className="text-xs text-muted-foreground">{t('accountDetail.outbox.tapHint', { username: item.recipient })}</p>
       <div className="flex flex-wrap gap-2">
-        {item.quickReplies.map((q) => (
+        {taps.map((q) => (
           <span key={q.payload} className="contents">
             <Button size="sm" variant="outline" disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: false })}>
               <Hand aria-hidden />
@@ -117,6 +119,28 @@ function Outbox({ slug, accountId, detail, onSent }: { slug: string; accountId: 
                 {o.recipient ? ` · ${t('accountDetail.outbox.to', { username: o.recipient })}` : ''}
               </span>
               <p className="mt-0.5 leading-snug whitespace-pre-line break-words">{o.text}</p>
+              {o.buttons?.length ? (
+                <div className="mt-2 grid max-w-64 overflow-hidden rounded-lg border bg-card text-xs font-semibold">
+                  {o.buttons.map((b, i) =>
+                    b.type === 'url' ? (
+                      <a
+                        key={`${b.title}-${i}`}
+                        href={b.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-1.5 border-t px-3 py-1.5 text-primary first:border-t-0 hover:bg-muted"
+                      >
+                        {b.title}
+                        <ExternalLink className="size-3" aria-hidden />
+                      </a>
+                    ) : (
+                      <span key={`${b.title}-${i}`} className="border-t px-3 py-1.5 text-center text-primary first:border-t-0" aria-hidden>
+                        {b.title}
+                      </span>
+                    ),
+                  )}
+                </div>
+              ) : null}
               {o.quickReplies?.length ? (
                 <div className="mt-1.5 flex flex-wrap gap-1.5" aria-hidden>
                   {o.quickReplies.map((q) => (

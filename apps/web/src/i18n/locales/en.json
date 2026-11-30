@@ -590,17 +590,19 @@
       "gate": {
         "title": "Only for followers",
         "toggle": "Only send the message to people who follow you",
-        "explain": "Instagram only tells AutoDM whether someone follows you after they tap a button. So AutoDM first sends a short message with a button; when they tap it, AutoDM checks and sends your message.",
-        "prompt": "First message (with the button)",
-        "button": "Button text",
+        "explain": "Instagram only tells AutoDM whether someone follows you after they tap a button. So AutoDM first sends a short message with two buttons: one opens your profile so they can follow, the other tells AutoDM they're following. Then AutoDM checks and sends your message.",
+        "prompt": "First message (with the buttons)",
+        "profileButton": "Profile button",
+        "button": "“Following” button",
         "notFollowing": "If they don't follow you yet",
-        "notFollowingHint": "They get the button again, so they can tap after following.",
+        "notFollowingHint": "They get both buttons again, so they can follow and tap.",
         "unknown": "If Instagram can't tell",
         "send": "Send the message anyway",
         "skip": "Don't send it",
         "defaults": {
           "prompt": "Tap the button and I'll send it over 👇",
-          "button": "Send it",
+          "button": "I'm following ✅",
+          "profileButton": "Visit profile",
           "notFollowing": "Follow us first, then tap the button again 💛"
         }
       },

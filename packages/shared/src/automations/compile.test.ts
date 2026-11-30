@@ -26,7 +26,7 @@ describe('compileSimple', () => {
     const g = compileSimple(form)
     expect(validateGraph(g)).toEqual({ ok: true })
     const pr = g.nodes.find((n) => n.type === 'private_reply')
-    expect(pr?.config).toMatchObject({ text: 'Tap below to get the link', button: { title: 'Send it' } })
+    expect(pr?.config).toMatchObject({ text: 'Tap below to get the link', button: { title: "I'm following ✅" }, profileButton: { title: 'Visit profile' } })
     const [wait] = next(g, pr?.id ?? '')
     expect(typeOf(g, wait ?? '')).toBe('wait_for_tap')
     const [check] = next(g, wait ?? '', 'tapped')
@@ -34,7 +34,11 @@ describe('compileSimple', () => {
     const [content] = next(g, check ?? '', 'following')
     expect(g.nodes.find((n) => n.id === content)?.config).toMatchObject({ text: 'Here is our price list' })
     const [nudge] = next(g, check ?? '', 'not_following')
-    expect(g.nodes.find((n) => n.id === nudge)?.config).toMatchObject({ text: 'Follow us first, then tap again', button: { title: 'Send it' } })
+    expect(g.nodes.find((n) => n.id === nudge)?.config).toMatchObject({
+      text: 'Follow us first, then tap again',
+      button: { title: "I'm following ✅" },
+      profileButton: { title: 'Visit profile' },
+    })
     expect(next(g, nudge ?? '')).toEqual([wait]) // same wait node: loops
     expect(next(g, check ?? '', 'unknown')).toEqual([content])
   })

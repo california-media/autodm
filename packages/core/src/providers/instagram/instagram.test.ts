@@ -134,6 +134,69 @@ describe('Instagram sends', () => {
     })
   })
 
+  it('sends two real buttons as a button card: open the profile, and the tap AutoDM waits for (2026-11-30)', async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { message_id: 'm_3' } } })
+    await createInstagramProvider(env, fetchImpl).sendPrivateReply(ctx, 'c_1', {
+      text: 'Tap below',
+      buttons: [
+        { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya.bakes/' },
+        { type: 'postback', title: "I'm following ✅", payload: 'autodm:r:wait' },
+      ],
+    })
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({
+      recipient: { comment_id: 'c_1' },
+      message: {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'button',
+            text: 'Tap below',
+            buttons: [
+              { type: 'web_url', url: 'https://www.instagram.com/maya.bakes/', title: 'Visit profile' },
+              { type: 'postback', title: "I'm following ✅", payload: 'autodm:r:wait' },
+            ],
+          },
+        },
+      },
+    })
+  })
+
+  it('falls back to text with a quick reply when Instagram refuses the button card (2026-11-30)', async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+      calls.push(typeof init?.body === 'string' ? init.body : '')
+      const refused = calls.length === 1
+      return new Response(JSON.stringify(refused ? { error: { message: 'Invalid parameter', code: 100 } } : { message_id: 'm_4' }), {
+        status: refused ? 400 : 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as typeof fetch
+    const res = await createInstagramProvider(env, fetchImpl).sendPrivateReply(ctx, 'c_1', {
+      text: 'Tap below',
+      buttons: [
+        { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya.bakes/' },
+        { type: 'postback', title: "I'm following ✅", payload: 'autodm:r:wait' },
+      ],
+    })
+    expect(res).toEqual({ id: 'm_4' })
+    expect(JSON.parse(calls[1] ?? '{}')).toEqual({
+      recipient: { comment_id: 'c_1' },
+      message: {
+        text: 'Tap below\n\nVisit profile: https://www.instagram.com/maya.bakes/',
+        quick_replies: [{ content_type: 'text', title: "I'm following ✅", payload: 'autodm:r:wait' }],
+      },
+    })
+  })
+
+  it('does not retry the plain version for refusals that are about the person or the account', async () => {
+    const { calls, fetchImpl } = fakeFetch({
+      [`POST ${GRAPH}/${IG}/messages`]: { status: 403, body: { error: { message: '(#200) The account owner has disabled access to Instagram Direct Messaging Outside of Instagram App.', code: 200 } } },
+    })
+    const message = { text: 'Tap', buttons: [{ type: 'postback' as const, title: 'Yes', payload: 'p' }] }
+    await expect(createInstagramProvider(env, fetchImpl).sendPrivateReply(ctx, 'c_1', message)).rejects.toMatchObject({ providerCode: 'messages_access_off' })
+    expect(calls).toHaveLength(1)
+  })
+
   it('sends a direct message to a person', async () => {
     const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { message_id: 'm_2' } } })
     await createInstagramProvider(env, fetchImpl).sendDirectMessage(ctx, 'u_9', { text: 'Hi' })

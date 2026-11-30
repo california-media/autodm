@@ -36,9 +36,13 @@ export interface ProviderContext {
   accountId?: ObjectId
 }
 
+export type OutboundButton = { type: 'url'; title: string; url: string } | { type: 'postback'; title: string; payload: string }
+
 export interface OutboundMessage {
   text: string
   quickReplies?: { title: string; payload: string }[]
+  /** Real buttons under the text (Instagram's button card): a link, or a tap that comes back as a postback. */
+  buttons?: OutboundButton[]
 }
 
 export interface ProviderPost {

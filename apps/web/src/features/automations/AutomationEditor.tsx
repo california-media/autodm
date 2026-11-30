@@ -41,6 +41,7 @@ export function defaultForm(t: TFunction, accounts: ConnectedAccount[]): SimpleA
       enabled: false,
       prompt: t('automations.editor.gate.defaults.prompt'),
       buttonLabel: t('automations.editor.gate.defaults.button'),
+      profileButtonLabel: t('automations.editor.gate.defaults.profileButton'),
       notFollowingText: t('automations.editor.gate.defaults.notFollowing'),
       unknownBehaviour: 'send',
     },

@@ -19,6 +19,23 @@ function Bubble({ from, children, tone }: { from: 'them' | 'you'; children: Reac
   )
 }
 
+/** Instagram's button card: the message, then each button as its own row underneath. */
+function ButtonCard({ text, buttons }: { text: string; buttons: string[] }) {
+  return (
+    <div className="flex justify-end">
+      <div className="w-64 max-w-[85%] overflow-hidden rounded-2xl rounded-ee-md border bg-card text-[0.875rem]">
+        <p className="px-3.5 py-2.5 leading-snug whitespace-pre-line break-words">{text}</p>
+        {buttons.map((b, i) => (
+          // Labels can repeat while typing; position is their identity.
+          <p key={`${b}-${i}`} className="border-t px-3.5 py-2 text-center font-semibold break-words text-primary">
+            {b}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** What the commenter sees, step by step: the comment, the public reply, and the private messages. */
 export function AutomationPreview({ form, username }: { form: SimpleAutomation; username: string }) {
   const { t } = useTranslation()
@@ -52,12 +69,9 @@ export function AutomationPreview({ form, username }: { form: SimpleAutomation; 
           <p className="text-xs font-medium text-muted-foreground">{t('automations.preview.inbox')}</p>
           {form.followGate.enabled ? (
             <>
-              <Bubble from="you">{form.followGate.prompt}</Bubble>
-              <div className="flex justify-end">
-                <span className="rounded-full border border-primary/40 px-3 py-1 text-xs font-medium text-primary">{form.followGate.buttonLabel}</span>
-              </div>
+              <ButtonCard text={form.followGate.prompt} buttons={[form.followGate.profileButtonLabel, form.followGate.buttonLabel].filter((b) => b.trim())} />
               <Bubble from="them" tone="muted">
-                {t('automations.preview.tapped')}
+                {form.followGate.buttonLabel.trim() || t('automations.preview.tapped')}
               </Bubble>
             </>
           ) : null}

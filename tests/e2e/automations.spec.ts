@@ -57,10 +57,16 @@ test('the follower check asks non-followers to follow, then sends once they do',
   await expect(outbox.getByText('Tap the button and I’ll send it over 👇').or(outbox.getByText("Tap the button and I'll send it over 👇"))).toBeVisible()
 
   // Tap without following → asked to follow first.
-  await outbox.getByRole('button', { name: 'Tap “Send it”' }).first().click()
+  // The card has both buttons; "Visit profile" opens the account's Instagram profile.
+  await expect(outbox.getByRole('link', { name: 'Visit profile' }).first()).toBeVisible()
+  await outbox.getByRole('button', { name: 'Tap “I’m following ✅”' }).or(outbox.getByRole('button', { name: "Tap “I'm following ✅”" })).first().click()
   await expect(outbox.getByText('Follow us first, then tap the button again 💛')).toBeVisible()
 
   // Follow, then tap → the content arrives.
-  await outbox.getByRole('button', { name: 'Follow, then tap “Send it”' }).first().click()
+  await outbox
+    .getByRole('button', { name: 'Follow, then tap “I’m following ✅”' })
+    .or(outbox.getByRole('button', { name: "Follow, then tap “I'm following ✅”" }))
+    .first()
+    .click()
   await expect(outbox.getByText(/Here's our price list/)).toBeVisible()
 })

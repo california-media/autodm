@@ -102,7 +102,7 @@ async function automation(form: Partial<SimpleAutomation> = {}) {
 const outbox = () => scope.collection<PracticeOutboxDoc>('practice_outbox').find({}).sort({ _id: 1 }).toArray()
 const runs = () => scope.collection<RunDoc>('automation_runs').find({}).sort({ _id: 1 }).toArray()
 const gate = (over: Partial<SimpleAutomation['followGate']> = {}) => ({ followGate: { ...sampleForm().followGate, enabled: true, ...over } })
-const lastPayload = async () => (await outbox()).at(-1)?.quickReplies?.[0]?.payload
+const lastPayload = async () => (await outbox()).at(-1)?.buttons?.find((b) => b.type === 'postback')?.payload
 
 beforeAll(async () => {
   db = await getTestDb()
@@ -190,7 +190,14 @@ describe('automation engine', () => {
       await automation(gate())
       await comment('jane_follower', 'PRICE')
       const prompt = (await outbox()).at(-1)
-      expect(prompt).toMatchObject({ text: 'Tap below to get the link', quickReplies: [{ title: 'Send it' }] })
+      // Two real buttons: one opens the account's profile, the other is the tap AutoDM waits for.
+      expect(prompt).toMatchObject({
+        text: 'Tap below to get the link',
+        buttons: [
+          { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya.bakes/' },
+          { type: 'postback', title: "I'm following ✅" },
+        ],
+      })
       await tap('jane_follower', await lastPayload())
       const last = (await outbox()).at(-1)
       expect(last).toMatchObject({ kind: 'dm', to: 'practice_jane_follower', text: 'Here is our price list\n\nPrice list: https://example.com/prices' })

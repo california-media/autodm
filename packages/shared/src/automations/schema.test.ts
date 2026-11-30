@@ -50,4 +50,13 @@ describe('simple automation form', () => {
     expect(summarizeTrigger(sampleForm())).toEqual({ anyComment: false, keywords: ['PRICE'], posts: 'all' })
     expect(summarizeTrigger(sampleForm({ posts: { kind: 'selected', postIds: ['a', 'b'] } })).posts).toBe(2)
   })
+
+  it('needs the profile button label while the follower check is on, and fills it in for older forms (2026-11-30)', () => {
+    const gate = { ...sampleForm().followGate, enabled: true }
+    expect(issues(sampleForm({ followGate: { ...gate, profileButtonLabel: '' } }))).toContain('followGate.profileButtonLabel')
+    expect(issues(sampleForm({ followGate: { ...gate, profileButtonLabel: 'x'.repeat(21) } }))).toContain('followGate.profileButtonLabel')
+    const { profileButtonLabel: _omit, ...older } = gate
+    const parsed = simpleAutomationSchema.parse({ ...sampleForm(), followGate: older })
+    expect(parsed.followGate.profileButtonLabel).toBe('Visit profile')
+  })
 })

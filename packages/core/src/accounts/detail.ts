@@ -78,6 +78,7 @@ async function withRecipients(scope: TenantScope, accountId: ObjectId, outbox: P
     recipient: (o.kind === 'dm' ? byUser.get(o.to) : byComment.get(o.to)) ?? null,
     text: o.text,
     quickReplies: o.quickReplies ?? null,
+    buttons: o.buttons ?? null,
     createdAt: o.createdAt.toISOString(),
   }))
 }

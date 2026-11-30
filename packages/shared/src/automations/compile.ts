@@ -26,12 +26,13 @@ export function compileSimple(form: SimpleAutomation): Graph {
 
   if (form.dm.enabled && form.followGate.enabled) {
     const button = { title: form.followGate.buttonLabel }
-    chain({ id: 'private_reply', type: 'private_reply', config: { text: form.followGate.prompt, button } })
+    const profileButton = { title: form.followGate.profileButtonLabel }
+    chain({ id: 'private_reply', type: 'private_reply', config: { text: form.followGate.prompt, button, profileButton } })
     chain({ id: 'wait_tap', type: 'wait_for_tap', config: {} })
     nodes.push(
       { id: 'follow_check', type: 'follow_check', config: {} },
       { id: 'send_content', type: 'send_message', config: { text: form.dm.text, link } },
-      { id: 'not_following', type: 'send_message', config: { text: form.followGate.notFollowingText, button } },
+      { id: 'not_following', type: 'send_message', config: { text: form.followGate.notFollowingText, button, profileButton } },
       { id: 'end', type: 'end', config: {} },
     )
     edges.push(

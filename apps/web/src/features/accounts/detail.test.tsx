@@ -73,7 +73,11 @@ describe('AccountDetail', () => {
           to: 'c1',
           recipient: 'happy.customer',
           text: 'Tap below to get the link',
-          quickReplies: [{ title: 'Send it', payload: 'autodm:0123456789abcdef01234567:wait_tap' }],
+          quickReplies: null,
+          buttons: [
+            { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya.bakes/' },
+            { type: 'postback', title: 'Send it', payload: 'autodm:0123456789abcdef01234567:wait_tap' },
+          ],
           createdAt: '2026-11-28T11:00:00.000Z',
         },
       ],
@@ -92,6 +96,8 @@ describe('AccountDetail', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Tap “Send it”' }))
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/practice/messages'))).toHaveLength(2))
+    // The card shows both buttons; "Visit profile" opens the account's Instagram profile.
+    expect(screen.getByRole('link', { name: 'Visit profile' })).toHaveAttribute('href', 'https://www.instagram.com/maya.bakes/')
   })
 
   it('tells a real account what to check when no comments have arrived (go-live)', async () => {

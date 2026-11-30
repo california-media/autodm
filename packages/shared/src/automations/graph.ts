@@ -10,7 +10,10 @@ const positionSchema = z.object({ x: z.number(), y: z.number() }).optional()
 const messageConfig = z.object({
   text: z.string().min(1).max(1000),
   link: linkSchema.nullable().optional(),
+  /** The tap AutoDM waits for: sent as a postback button. */
   button: buttonSchema.optional(),
+  /** A second button that opens the account's own Instagram profile (its address is known at send time). */
+  profileButton: buttonSchema.optional(),
 })
 
 const node = <T extends string, C extends z.ZodType>(type: T, config: C) =>
@@ -88,7 +91,7 @@ export function parseTapPayload(payload: string | undefined | null): { runId: st
   return m?.[1] && m[2] ? { runId: m[1], nodeId: m[2] } : null
 }
 
-/** How a message with an optional link reads in Instagram (links go in the text; buttons are quick replies). */
+/** How a message with an optional link reads in Instagram (the link goes in the text). */
 export function messageWithLink(text: string, link: { label: string; url: string } | null | undefined): string {
   return link ? `${text}\n\n${link.label}: ${link.url}` : text
 }

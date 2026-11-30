@@ -103,6 +103,17 @@ describe('AutomationEditor', () => {
     expect(await screen.findByText('The follower check needs a private message to send')).toBeVisible()
   })
 
+  it('offers two buttons for the follower check: Visit profile and I\'m following (2026-11-30)', async () => {
+    const user = userEvent.setup()
+    await renderWithRouter(<AutomationEditor slug="maya" canManage onCreated={() => {}} />)
+    await user.click(await screen.findByRole('switch', { name: en.automations.editor.gate.toggle }))
+    expect(screen.getByLabelText(en.automations.editor.gate.profileButton)).toHaveValue('Visit profile')
+    expect(screen.getByLabelText(en.automations.editor.gate.button)).toHaveValue("I'm following ✅")
+    const preview = screen.getByRole('region', { name: en.automations.preview.title })
+    expect(within(preview).getByText('Visit profile')).toBeVisible()
+    expect(within(preview).getAllByText("I'm following ✅").length).toBeGreaterThan(0)
+  })
+
   it('creates a draft from the words and replies you enter', async () => {
     const user = userEvent.setup()
     const onCreated = vi.fn()

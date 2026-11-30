@@ -45,7 +45,13 @@ describe('practice account sends', () => {
     const accountId = new ObjectId()
     const ctx = { providerAccountId: 'mock:maya', accessToken: 't', scope, accountId }
     const reply = await mock.sendPublicCommentReply(ctx, 'c1', 'Sent you the details 💌')
-    await mock.sendPrivateReply(ctx, 'c1', { text: 'Here is the price list', quickReplies: [{ title: 'Get link', payload: 'LINK' }] })
+    await mock.sendPrivateReply(ctx, 'c1', {
+      text: 'Here is the price list',
+      buttons: [
+        { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya/' },
+        { type: 'postback', title: 'Get link', payload: 'LINK' },
+      ],
+    })
     await mock.sendDirectMessage(ctx, 'u_happy', { text: 'Anything else?' })
     expect(reply.id).toMatch(/^mock_out_[0-9a-f]{24}$/)
     const outbox = await listPracticeOutbox(scope, accountId)
@@ -54,7 +60,10 @@ describe('practice account sends', () => {
       ['private_reply', 'c1', 'Here is the price list'],
       ['public_reply', 'c1', 'Sent you the details 💌'],
     ])
-    expect(outbox[1]?.quickReplies).toEqual([{ title: 'Get link', payload: 'LINK' }])
+    expect(outbox[1]?.buttons).toEqual([
+      { type: 'url', title: 'Visit profile', url: 'https://www.instagram.com/maya/' },
+      { type: 'postback', title: 'Get link', payload: 'LINK' },
+    ])
   })
 
   it('needs a workspace scope to record sends', async () => {

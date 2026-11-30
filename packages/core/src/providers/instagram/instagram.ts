@@ -63,12 +63,44 @@ function kindOf(item: MediaItem): ProviderPost['kind'] {
 }
 
 function messageBody(message: OutboundMessage) {
+  // Instagram's button card: text plus up to 3 buttons (a link opens a page; a postback comes back to us).
+  if (message.buttons?.length) {
+    return {
+      attachment: {
+        type: 'template',
+        payload: {
+          template_type: 'button',
+          text: message.text,
+          buttons: message.buttons.map((b) =>
+            b.type === 'url' ? { type: 'web_url', url: b.url, title: b.title } : { type: 'postback', title: b.title, payload: b.payload },
+          ),
+        },
+      },
+    }
+  }
   return {
     text: message.text,
     ...(message.quickReplies?.length
       ? { quick_replies: message.quickReplies.map((q) => ({ content_type: 'text', title: q.title, payload: q.payload })) }
       : {}),
   }
+}
+
+/** The same message without a card: link buttons go in the text, the tap becomes a quick reply. */
+function plainVersion(message: OutboundMessage): OutboundMessage {
+  const buttons = message.buttons ?? []
+  const links = buttons.flatMap((b) => (b.type === 'url' ? [`${b.title}: ${b.url}`] : []))
+  const taps = buttons.flatMap((b) => (b.type === 'postback' ? [{ title: b.title, payload: b.payload }] : []))
+  return { text: [message.text, ...links].join('\n\n'), ...(taps.length ? { quickReplies: taps } : {}) }
+}
+
+/**
+ * Meta's docs show only text in a private reply. If Instagram refuses the button card with a generic
+ * error, send the plain version instead of losing the message. Refusals about the person, the account,
+ * access or limits are real answers: they're passed on unchanged.
+ */
+function cardRefused(err: unknown): boolean {
+  return err instanceof ProviderError && !err.retryable && /^(graph|http)_/.test(err.providerCode)
 }
 
 /**
@@ -98,6 +130,16 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
       body: form ? formEncode(body) : JSON.stringify(body),
     })
+
+  const sendMessage = async (ctx: ProviderContext, recipient: Record<string, string>, message: OutboundMessage) => {
+    const send = (m: OutboundMessage) => post<{ message_id: string }>(`/${account(ctx)}/messages`, ctx, { recipient, message: messageBody(m) })
+    try {
+      return { id: (await send(message)).message_id }
+    } catch (err) {
+      if (!message.buttons?.length || !cardRefused(err)) throw err
+      return { id: (await send(plainVersion(message))).message_id }
+    }
+  }
 
   return {
     id: 'instagram',
@@ -204,18 +246,9 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
       return { id: res.id }
     },
 
-    sendPrivateReply: async (ctx, commentId, message) => {
-      const res = await post<{ message_id: string }>(`/${account(ctx)}/messages`, ctx, {
-        recipient: { comment_id: commentId },
-        message: messageBody(message),
-      })
-      return { id: res.message_id }
-    },
+    sendPrivateReply: async (ctx, commentId, message) => sendMessage(ctx, { comment_id: commentId }, message),
 
-    sendDirectMessage: async (ctx, recipientId, message) => {
-      const res = await post<{ message_id: string }>(`/${account(ctx)}/messages`, ctx, { recipient: { id: recipientId }, message: messageBody(message) })
-      return { id: res.message_id }
-    },
+    sendDirectMessage: async (ctx, recipientId, message) => sendMessage(ctx, { id: recipientId }, message),
 
     checkFollowStatus: async (ctx, userId) => {
       try {

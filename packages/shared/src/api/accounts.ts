@@ -65,6 +65,15 @@ export const outboxItemSchema = z.object({
   recipient: z.string().nullable(),
   text: z.string(),
   quickReplies: z.array(z.object({ title: z.string(), payload: z.string() })).nullable(),
+  /** Button card: a link, or a tap that comes back to AutoDM. */
+  buttons: z
+    .array(
+      z.discriminatedUnion('type', [
+        z.object({ type: z.literal('url'), title: z.string(), url: z.string() }),
+        z.object({ type: z.literal('postback'), title: z.string(), payload: z.string() }),
+      ]),
+    )
+    .nullable(),
   createdAt: z.iso.datetime(),
 })
 

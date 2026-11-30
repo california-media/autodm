@@ -10,6 +10,7 @@ export type PracticeOutboxDoc = TenantDoc & {
   to: string
   text: string
   quickReplies: OutboundMessage['quickReplies'] | null
+  buttons?: OutboundMessage['buttons'] | null
   createdAt: Date
 }
 
@@ -27,6 +28,7 @@ export async function recordPracticeSend(
     to: send.to,
     text: send.message.text,
     quickReplies: send.message.quickReplies ?? null,
+    buttons: send.message.buttons ?? null,
     createdAt: new Date(),
   })
 }

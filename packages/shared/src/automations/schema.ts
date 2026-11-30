@@ -60,7 +60,10 @@ export const simpleAutomationSchema = z
     followGate: z.object({
       enabled: z.boolean(),
       prompt: z.string().max(640),
+      /** The tap AutoDM waits for (a postback button), e.g. "I'm following ✅". */
       buttonLabel: z.string().max(20),
+      /** The second button, which opens the account's Instagram profile. Older forms didn't have it. */
+      profileButtonLabel: z.string().max(20).default('Visit profile'),
       notFollowingText: z.string().max(640),
       unknownBehaviour: z.enum(['send', 'skip']),
     }),
@@ -89,6 +92,7 @@ export const simpleAutomationSchema = z
       }
       check(enabledContent.prompt, form.followGate.prompt, ['followGate', 'prompt'])
       check(enabledContent.buttonLabel, form.followGate.buttonLabel, ['followGate', 'buttonLabel'])
+      check(enabledContent.buttonLabel, form.followGate.profileButtonLabel, ['followGate', 'profileButtonLabel'])
       check(enabledContent.notFollowingText, form.followGate.notFollowingText, ['followGate', 'notFollowingText'])
     }
   })

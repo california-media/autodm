@@ -105,12 +105,14 @@ describe('automations API', () => {
 
     const detail = accountDetailSchema.parse(await (await h.request(`/v1/w/${slugA}/accounts/${accountId}`, { cookie: ana })).json())
     const prompt = detail.outbox.find((o) => o.kind === 'private_reply' && o.recipient === 'sam.nonfollower')
-    expect(prompt?.quickReplies?.[0]?.title).toBe('Send it')
+    const button = prompt?.buttons?.find((b) => b.type === 'postback')
+    expect(button?.title).toBe("I'm following ✅")
+    expect(prompt?.buttons?.[0]).toMatchObject({ type: 'url', title: 'Visit profile' })
 
     const tap = (follow: boolean) =>
       h.request(`/v1/w/${slugA}/practice/messages`, {
         cookie: ana,
-        body: { accountId, username: 'sam.nonfollower', text: 'Send it', payload: prompt?.quickReplies?.[0]?.payload, follow },
+        body: { accountId, username: 'sam.nonfollower', text: button?.title, payload: button?.payload, follow },
       })
     expect((await tap(true)).status).toBe(202)
     await h.drain()

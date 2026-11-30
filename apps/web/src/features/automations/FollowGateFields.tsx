@@ -28,9 +28,13 @@ export function FollowGateFields({
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         {t('automations.editor.gate.explain')}
       </p>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <FormField label={t('automations.editor.gate.prompt')} error={errorAt('prompt')}>
-          <Textarea rows={2} value={gate.prompt} disabled={disabled} maxLength={640} onChange={(e) => set('prompt', e.target.value)} />
+      <FormField label={t('automations.editor.gate.prompt')} error={errorAt('prompt')}>
+        <Textarea rows={2} value={gate.prompt} disabled={disabled} maxLength={640} onChange={(e) => set('prompt', e.target.value)} />
+      </FormField>
+      {/* In the order Instagram shows them under the message. */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label={t('automations.editor.gate.profileButton')} error={errorAt('profileButtonLabel')}>
+          <Input value={gate.profileButtonLabel} disabled={disabled} maxLength={20} onChange={(e) => set('profileButtonLabel', e.target.value)} />
         </FormField>
         <FormField label={t('automations.editor.gate.button')} error={errorAt('buttonLabel')}>
           <Input value={gate.buttonLabel} disabled={disabled} maxLength={20} onChange={(e) => set('buttonLabel', e.target.value)} />
