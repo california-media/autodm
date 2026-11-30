@@ -229,3 +229,16 @@ Unified login is built on Facebook Login for Business. It uses a configuration w
 ### Deferred
 
 - **M6:** stored scopes are the requested ones, not the granted ones (nothing reads them yet).
+
+## VOYCELL login configuration (2026-11-30)
+
+The owner created the Unified Login configuration from Meta's fixed template, "Instagram API (Unified Login)". It can't be edited.
+- It asks for **Instagram accounts and Ad accounts**.
+- Its permissions include `ads_management`, `ads_read` and `instagram_content_publish`, which AutoDM doesn't use.
+
+That's fine for testing (Standard Access), but before App Review or real customers:
+- create a custom Facebook Login for Business configuration with only the Instagram account asset and `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages`;
+- check that the Unified Login page accepts it as "compatible";
+- switch `META_LOGIN_CONFIG_ID` to it.
+
+Reason: creators without an ad account may be blocked, and every extra permission must be justified in App Review.
