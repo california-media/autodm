@@ -242,3 +242,8 @@ That's fine for testing (Standard Access), but before App Review or real custome
 - switch `META_LOGIN_CONFIG_ID` to it.
 
 Reason: creators without an ad account may be blocked, and every extra permission must be justified in App Review.
+
+## Live test 2026-11-30 (unified-login)
+
+- **DM refused with `messages_access_off` shows only in the run log.** The account page still says all is well. Set the account's `lastError` (or a health `problem`) when a send returns `messages_access_off`, so the health card says "Turn on Allow access to messages in Instagram", and clear it on the next successful send.
+- **A run that failed on the DM still holds the once-per-person-per-post mark** because the public reply was sent. After the owner fixes the cause, the same person commenting again gets nothing. Decide: release `cooldownKey` when a run ends `failed` before its private reply went out, or offer "Try again" on failed runs (private replies are allowed for 7 days). For the live test the mark was cleared by hand in the dev database.
