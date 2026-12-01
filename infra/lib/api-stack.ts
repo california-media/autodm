@@ -123,6 +123,13 @@ export class ApiStack extends Stack {
       schedule: events.Schedule.rate(Duration.days(1)),
       targets: [new targets.LambdaFunction(this.cronFunction)],
     })
+    // Every minute: look for new comments, in case Meta's comment notifications don't arrive
+    // (before App Review) or are missed. Already-seen comments are skipped.
+    new events.Rule(this, 'CommentCheck', {
+      description: 'Every minute: look for new comments on accounts with an automation on',
+      schedule: events.Schedule.rate(Duration.minutes(1)),
+      targets: [new targets.LambdaFunction(this.cronFunction, { event: events.RuleTargetInput.fromObject({ task: 'comments' }) })],
+    })
 
     const readOwnParameters = new iam.PolicyStatement({
       actions: ['ssm:GetParametersByPath'],
@@ -137,6 +144,8 @@ export class ApiStack extends Stack {
     this.queue.grantSendMessages(this.apiFunction)
     // Automation runs chain their next step (and rate-limit waits) through the queue.
     this.queue.grantSendMessages(this.workerFunction)
+    // The comment check queues each new comment for the worker.
+    this.queue.grantSendMessages(this.cronFunction)
 
     this.workerFunction.addEventSource(
       new SqsEventSource(this.queue, { batchSize: 10, maxConcurrency: 10, reportBatchItemFailures: true }),

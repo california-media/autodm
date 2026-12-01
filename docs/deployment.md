@@ -7,6 +7,10 @@ Two pieces, one domain:
 | Website (`apps/web/dist`) | Hostinger shared hosting (static files) | `https://app.<domain>` |
 | API + worker (`infra`) | AWS: CloudFront → Lambda, SQS | `https://api.<domain>` |
 
+The cron Lambda runs the daily maintenance and, every minute, the **comment check**. The comment check asks Instagram for new comments on accounts with an automation on, because Meta's comment notifications may not arrive before App Review. Comments already seen are skipped.
+
+AutoDM's own deployment: website `https://autodm.voycell.com` (Hostinger subdomain of voycell.com, whose DNS is on Hostinger), API `https://api.autodm.voycell.com`, `COOKIE_DOMAIN=.autodm.voycell.com`, AWS region eu-north-1 (VOYCELL's account).
+
 Both must sit under the **same registrable domain** so the login cookie (`Domain=.<domain>`) is first-party.
 
 For the owner's step-by-step version, see [go-live-guide.md](go-live-guide.md). The helpers below shorten this runbook:

@@ -148,6 +148,18 @@ describe('ApiStack', () => {
     t.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 day)', State: 'ENABLED' })
   })
 
+  it('checks for new comments every minute on the maintenance Lambda, which may queue the work (2026-12-01)', () => {
+    t.hasResourceProperties('AWS::Events::Rule', {
+      ScheduleExpression: 'rate(1 minute)',
+      State: 'ENABLED',
+      Targets: Match.arrayWith([Match.objectLike({ Input: JSON.stringify({ task: 'comments' }) })]),
+    })
+    t.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Action: Match.arrayWith(['sqs:SendMessage']) })]) },
+      Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('^CronFunctionServiceRole') }]),
+    })
+  })
+
   it('never creates a VPC or NAT gateway (cost trap)', () => {
     expect(JSON.stringify(t.toJSON())).not.toMatch(/AWS::EC2::(NatGateway|VPC)/)
   })
