@@ -17,13 +17,19 @@ export interface ConnectedIdentity {
   tokenOwnerId?: string
 }
 
+/**
+ * Which login a connection uses, for platforms that offer more than one (Instagram: `unified` is
+ * Facebook Login for Business, `instagram` is Instagram Login). Omitted: the platform's setting decides.
+ */
+export type LoginVia = 'unified' | 'instagram'
+
 export interface OAuthProvider {
   id: ProviderId
   name: string
   capabilities(): Capability[]
-  authorizationUrl(opts: { state: string; redirectUri: string }): string
+  authorizationUrl(opts: { state: string; redirectUri: string; via?: LoginVia }): string
   /** Every account the person shared during login (Unified Login lets them pick several). */
-  exchangeCode(opts: { code: string; redirectUri: string }): Promise<ConnectedIdentity[]>
+  exchangeCode(opts: { code: string; redirectUri: string; via?: LoginVia }): Promise<ConnectedIdentity[]>
   /** Stop the platform sending this account's events and drop our access, where the platform allows. */
   revoke(ctx: ProviderContext): Promise<void>
 }

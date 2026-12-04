@@ -121,6 +121,18 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v' })).toThrow(/META_LOGIN_CONFIG_ID/)
   })
 
+  it('takes the Instagram Login settings together, and switches new connections to it only when it is set up', () => {
+    const ig = { INSTAGRAM_APP_ID: 'ig-1', INSTAGRAM_APP_SECRET: 'ig-s', META_WEBHOOK_VERIFY_TOKEN: 'v' }
+    expect(loadEnv({ ...base, ...ig }).INSTAGRAM_LOGIN).toBe('unified')
+    expect(loadEnv({ ...base, ...ig, INSTAGRAM_LOGIN: 'instagram' }).INSTAGRAM_LOGIN).toBe('instagram')
+    expect(() => loadEnv({ ...base, INSTAGRAM_APP_ID: 'ig-1', META_WEBHOOK_VERIFY_TOKEN: 'v' })).toThrow(/INSTAGRAM_APP_SECRET/)
+    expect(() => loadEnv({ ...base, INSTAGRAM_APP_ID: 'ig-1', INSTAGRAM_APP_SECRET: 'ig-s' })).toThrow(/META_WEBHOOK_VERIFY_TOKEN/)
+    expect(() => loadEnv({ ...base, INSTAGRAM_LOGIN: 'instagram' })).toThrow(/INSTAGRAM_APP_ID/)
+    // Today's live setup: Unified Login plus the Instagram app secret for webhook signatures.
+    const live = { META_APP_ID: '1', META_APP_SECRET: 's', META_WEBHOOK_VERIFY_TOKEN: 'v', META_LOGIN_CONFIG_ID: 'cfg', INSTAGRAM_APP_SECRET: 'ig-s' }
+    expect(loadEnv({ ...base, ...live }).INSTAGRAM_LOGIN).toBe('unified')
+  })
+
   it('requires SMTP settings for the smtp driver and Google credentials in pairs', () => {
     expect(() => loadEnv({ ...base, MAIL_DRIVER: 'smtp' })).toThrow(/SMTP_HOST/)
     expect(loadEnv({ ...base, MAIL_DRIVER: 'smtp', ...smtp }).SMTP_PORT).toBe(465)

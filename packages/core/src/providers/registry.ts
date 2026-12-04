@@ -1,7 +1,7 @@
 import type { Capability, ProviderCatalog, ProviderId } from '@autodm/shared'
 import type { Env } from '../env.ts'
 import { NotFoundError } from '../errors.ts'
-import { createInstagramProvider } from './instagram/instagram.ts'
+import { createInstagram, instagramLoginReady, unifiedLoginReady } from './instagram/dispatch.ts'
 import { INSTAGRAM_CAPABILITIES, createMockProvider } from './mock.ts'
 import type { SocialProvider } from './types.ts'
 
@@ -19,10 +19,22 @@ const PLANNED: Catalog = [
 
 type ProviderEnv = Pick<
   Env,
-  'APP_ORIGIN' | 'ENABLE_MOCK_PROVIDER' | 'BETTER_AUTH_SECRET' | 'META_APP_ID' | 'META_APP_SECRET' | 'META_GRAPH_VERSION' | 'META_LOGIN_CONFIG_ID' | 'INSTAGRAM_APP_SECRET'
+  | 'APP_ORIGIN'
+  | 'ENABLE_MOCK_PROVIDER'
+  | 'BETTER_AUTH_SECRET'
+  | 'META_APP_ID'
+  | 'META_APP_SECRET'
+  | 'META_GRAPH_VERSION'
+  | 'META_LOGIN_CONFIG_ID'
+  | 'INSTAGRAM_APP_ID'
+  | 'INSTAGRAM_APP_SECRET'
+  | 'INSTAGRAM_LOGIN'
 >
 
-const instagramReady = (env: ProviderEnv) => Boolean(env.META_APP_ID && env.META_APP_SECRET && env.META_LOGIN_CONFIG_ID)
+/** New connections can start: the login chosen for them is set up. */
+const instagramReady = (env: ProviderEnv) => (env.INSTAGRAM_LOGIN === 'instagram' ? instagramLoginReady(env) : unifiedLoginReady(env))
+/** Connected accounts keep working with whichever login they used, as long as it's set up. */
+const instagramUsable = (env: ProviderEnv) => unifiedLoginReady(env) || instagramLoginReady(env)
 
 export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   const mock: Catalog = env.ENABLE_MOCK_PROVIDER
@@ -38,7 +50,7 @@ export function providerCatalog(env: ProviderEnv): ProviderCatalog {
 
 export function getProvider(env: ProviderEnv, id: ProviderId): SocialProvider {
   if (id === 'mock' && env.ENABLE_MOCK_PROVIDER) return createMockProvider(env)
-  if (id === 'instagram' && instagramReady(env)) return createInstagramProvider(env)
+  if (id === 'instagram' && instagramUsable(env)) return createInstagram(env)
   throw new NotFoundError('That platform is not available yet')
 }
 

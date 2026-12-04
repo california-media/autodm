@@ -100,11 +100,22 @@ export const envSchema = z.object(envShape).superRefine((env, ctx) => {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required when MAIL_DRIVER=smtp' })
     }
   }
+  // Unified Login: all four Meta values or none. The verify token and Meta app secret alone don't count,
+  // since Instagram Login uses the token and may set the secret for webhook signatures.
   const metaKeys = ['META_APP_ID', 'META_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN', 'META_LOGIN_CONFIG_ID'] as const
-  if (metaKeys.some((k) => env[k]) && !metaKeys.every((k) => env[k])) {
+  if ((env.META_APP_ID || env.META_LOGIN_CONFIG_ID) && !metaKeys.every((k) => env[k])) {
     for (const key of metaKeys) {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Set all four Meta values or none' })
     }
+  }
+  // Instagram Login: the Instagram app id with its secret and the webhook verify token.
+  if (env.INSTAGRAM_APP_ID) {
+    for (const key of ['INSTAGRAM_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN'] as const) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required with INSTAGRAM_APP_ID (Instagram Login)' })
+    }
+  }
+  if (env.INSTAGRAM_LOGIN === 'instagram' && !env.INSTAGRAM_APP_ID) {
+    ctx.addIssue({ code: 'custom', path: ['INSTAGRAM_APP_ID'], message: 'Required when INSTAGRAM_LOGIN=instagram' })
   }
   if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
     const missing = env.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'
