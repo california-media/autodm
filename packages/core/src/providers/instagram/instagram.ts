@@ -4,8 +4,10 @@ import { ProviderError, ValidationError } from '../../errors.ts'
 import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
 import { verifyHubSignature } from '../signature.ts'
 import type { NormalizedEvent } from '../events.ts'
-import type { ConnectedIdentity, OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from '../types.ts'
-import { graphRequest, recentAppUsagePct, withQuery } from './graph.ts'
+import type { ConnectedIdentity, OutboundMessage, ProviderContext, SocialProvider } from '../types.ts'
+import { graphRequest, withQuery } from './graph.ts'
+import { assertRoomForBackgroundReads, cardRefused, formEncode, kindOf, messageBody, plainVersion } from './shared.ts'
+import type { CommentItem, ConversationItem, MediaItem, ThreadMessage } from './shared.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
 
 /**
@@ -31,90 +33,6 @@ interface Profile {
   profile_picture_url?: string
 }
 
-interface CommentItem {
-  id: string
-  text?: string
-  timestamp?: string
-  from?: { id?: string; username?: string }
-}
-
-interface ConversationItem {
-  id?: string
-  participants?: { data?: { id?: string; username?: string }[] }
-}
-
-interface ThreadMessage {
-  id: string
-  message?: string
-  from?: { id?: string; username?: string }
-  created_time?: string
-}
-
-interface MediaItem {
-  id: string
-  caption?: string
-  media_product_type?: string
-  media_type?: string
-  permalink?: string
-  thumbnail_url?: string
-  media_url?: string
-  timestamp?: string
-}
-
-function formEncode(body: Record<string, unknown>): string {
-  const params = new URLSearchParams()
-  for (const [k, v] of Object.entries(body)) params.set(k, String(v))
-  return params.toString()
-}
-
-function kindOf(item: MediaItem): ProviderPost['kind'] {
-  if (item.media_product_type === 'REELS') return 'reel'
-  if (item.media_product_type === 'STORY') return 'story'
-  if (item.media_type === 'VIDEO') return 'video'
-  return 'post'
-}
-
-function messageBody(message: OutboundMessage) {
-  // Instagram's button card: text plus up to 3 buttons (a link opens a page; a postback comes back to us).
-  if (message.buttons?.length) {
-    return {
-      attachment: {
-        type: 'template',
-        payload: {
-          template_type: 'button',
-          text: message.text,
-          buttons: message.buttons.map((b) =>
-            b.type === 'url' ? { type: 'web_url', url: b.url, title: b.title } : { type: 'postback', title: b.title, payload: b.payload },
-          ),
-        },
-      },
-    }
-  }
-  return {
-    text: message.text,
-    ...(message.quickReplies?.length
-      ? { quick_replies: message.quickReplies.map((q) => ({ content_type: 'text', title: q.title, payload: q.payload })) }
-      : {}),
-  }
-}
-
-/** The same message without a card: link buttons go in the text, the tap becomes a quick reply. */
-function plainVersion(message: OutboundMessage): OutboundMessage {
-  const buttons = message.buttons ?? []
-  const links = buttons.flatMap((b) => (b.type === 'url' ? [`${b.title}: ${b.url}`] : []))
-  const taps = buttons.flatMap((b) => (b.type === 'postback' ? [{ title: b.title, payload: b.payload }] : []))
-  return { text: [message.text, ...links].join('\n\n'), ...(taps.length ? { quickReplies: taps } : {}) }
-}
-
-/**
- * Meta's docs show only text in a private reply. If Instagram refuses the button card with a generic
- * error, send the plain version instead of losing the message. Refusals about the person, the account,
- * access or limits are real answers: they're passed on unchanged.
- */
-function cardRefused(err: unknown): boolean {
-  return err instanceof ProviderError && !err.retryable && /^(graph|http)_/.test(err.providerCode)
-}
-
 /**
  * Instagram API with Unified Login (Meta's recommended setup since 2026; see
  * docs/superpowers/plans/2026-11-30-unified-login.md):
@@ -124,18 +42,6 @@ function cardRefused(err: unknown): boolean {
  * - every call goes to graph.facebook.com, addressed by the Instagram account id.
  * Implemented against Meta's documentation; live behaviour is verified during the first real test.
  */
-/**
- * Background reads (comment and tap checks) stop at this share of the app's hourly Meta allowance, which
- * VOYCELL's other features share; sends keep the rest. Meta refuses everything at 100%.
- */
-const BACKGROUND_USAGE_CEILING = 70
-
-function assertRoomForBackgroundReads(): void {
-  if (recentAppUsagePct() >= BACKGROUND_USAGE_CEILING) {
-    throw new ProviderError('The Meta app is near its hourly request limit; background checks wait', 'rate_limited', true)
-  }
-}
-
 export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fetch = fetch): SocialProvider {
   const appId = env.META_APP_ID ?? ''
   const appSecret = env.META_APP_SECRET ?? ''
