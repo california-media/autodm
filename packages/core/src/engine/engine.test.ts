@@ -204,6 +204,28 @@ describe('automation engine', () => {
       expect((await runs())[0]?.status).toBe('completed')
     })
 
+    it('checks the conversation for the tap 3 seconds after the button, where the platform keeps taps there (live tap check)', async () => {
+      providerOverride = { ...createMockProvider(env), listMessagesFrom: async () => [] } as SocialProvider
+      await automation(gate())
+      await comment('jane_quick', 'PRICE')
+      const run = (await runs())[0]
+      expect(run?.status).toBe('waiting')
+      expect(queued.filter((j) => j.type === 'taps.check')).toEqual([
+        {
+          type: 'taps.check',
+          payload: { orgId: orgId.toHexString(), runId: run?._id.toHexString(), waitingSince: run?.updatedAt.toISOString(), check: 0 },
+          delaySec: 3,
+        },
+      ])
+    })
+
+    it('schedules no conversation check where the platform keeps none', async () => {
+      await automation(gate())
+      await comment('jane_practice', 'PRICE')
+      expect((await runs())[0]?.status).toBe('waiting')
+      expect(queued.filter((j) => j.type === 'taps.check')).toEqual([])
+    })
+
     it('asks non-followers to follow, then sends once they do', async () => {
       await automation(gate())
       await comment('jane_nonfollower', 'PRICE')

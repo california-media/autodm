@@ -1,6 +1,7 @@
 import type { SocialAccountDoc } from '../accounts/service.ts'
 import type { DataAccess } from '../data/access.ts'
-import type { ObjectId } from '../db/index.ts'
+import { ObjectId } from '../db/index.ts'
+import type { TenantDoc } from '../db/tenant.ts'
 import type { Env } from '../env.ts'
 import type { Logger } from '../log.ts'
 import { getProvider } from '../providers/registry.ts'
@@ -80,7 +81,6 @@ const PEOPLE_PER_CHECK = 50
  * no message notification. Same event key as a notification, so each tap is handled once.
  */
 export async function pollTaps(deps: PollDeps, now = new Date()): Promise<{ people: number; taps: number }> {
-  const providerFor = deps.providerFor ?? ((id) => getProvider(deps.env, id))
   const db = await deps.data.db()
   // Maintenance scan across workspaces: ids and wait times only; details are read through each workspace scope.
   const waiting = await db
@@ -102,28 +102,78 @@ export async function pollTaps(deps: PollDeps, now = new Date()): Promise<{ peop
 
   const result = { people: 0, taps: 0 }
   for (const person of people.values()) {
-    const scope = deps.data.forOrg(person.orgId)
-    const account = await scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: person.accountId, status: 'active' })
-    if (!account) continue
-    const provider = providerFor(account.provider)
-    if (!provider.listMessagesFrom) continue
-    const contact = await scope.collection<ContactDoc>('contacts').findOne({ _id: person.contactId })
-    if (!contact) continue
-    const who = { providerUserId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}) }
-    try {
-      const found = await provider.listMessagesFrom(
-        { providerAccountId: account.providerAccountId, accessToken: decryptSecret(account.token, deps.keyring), scope, accountId: account._id },
-        { userId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}), since: person.since },
-      )
-      // Found in this person's thread, so it's theirs, whatever id the conversation shows for them.
-      const events = found.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
-      const { accepted } = await storeEvents(deps, provider.id, events)
-      result.people++
-      result.taps += accepted
-      if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'tap check found taps Meta did not send')
-    } catch (err) {
-      deps.logger.warn({ err, accountId: account._id.toHexString() }, 'tap check failed; will try again')
-    }
+    const taps = await checkPersonForTaps(deps, person)
+    if (taps === null) continue
+    result.people++
+    result.taps += taps
   }
   return result
+}
+
+/**
+ * Reads one person's conversation and feeds their messages since `since` into the pipeline. Returns how
+ * many were new, or null when there's nothing to read (account gone, platform keeps no conversations).
+ */
+async function checkPersonForTaps(
+  deps: PollDeps,
+  person: { orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; since: Date },
+): Promise<number | null> {
+  const providerFor = deps.providerFor ?? ((id) => getProvider(deps.env, id))
+  const scope = deps.data.forOrg(person.orgId)
+  const account = await scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: person.accountId, status: 'active' })
+  if (!account) return null
+  const provider = providerFor(account.provider)
+  if (!provider.listMessagesFrom) return null
+  const contact = await scope.collection<ContactDoc>('contacts').findOne({ _id: person.contactId })
+  if (!contact) return null
+  const who = { providerUserId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}) }
+  try {
+    const found = await provider.listMessagesFrom(
+      { providerAccountId: account.providerAccountId, accessToken: decryptSecret(account.token, deps.keyring), scope, accountId: account._id },
+      { userId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}), since: person.since },
+    )
+    // Found in this person's thread, so it's theirs, whatever id the conversation shows for them.
+    const events = found.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
+    const { accepted } = await storeEvents(deps, provider.id, events)
+    if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'tap check found taps Meta did not send')
+    return accepted
+  } catch (err) {
+    deps.logger.warn({ err, accountId: account._id.toHexString() }, 'tap check failed; will try again')
+    return 0
+  }
+}
+
+export const TAP_CHECK_JOB = 'taps.check'
+/**
+ * Seconds between quick checks once a button goes out (about two minutes in all): most people tap within
+ * seconds, so the reply follows in a few seconds instead of waiting for the minute check.
+ */
+export const QUICK_TAP_CHECKS = [3, 3, 4, 5, 5, 5, 5, 10, 10, 15, 15, 20, 20]
+
+export interface TapCheckPayload {
+  orgId: string
+  runId: string
+  /** When the run started waiting on this button; a newer wait has its own checks. */
+  waitingSince: string
+  check: number
+}
+
+/** First quick check, 3 seconds after a run starts waiting for a tap. */
+export async function scheduleQuickTapChecks(queue: JobQueue, orgId: ObjectId, runId: ObjectId, waitingSince: Date): Promise<void> {
+  const payload: TapCheckPayload = { orgId: orgId.toHexString(), runId: runId.toHexString(), waitingSince: waitingSince.toISOString(), check: 0 }
+  await queue.enqueue({ type: TAP_CHECK_JOB, payload }, { delaySec: QUICK_TAP_CHECKS[0] as number })
+}
+
+/** One quick check: read the conversation, then schedule the next while the run still waits on that button. */
+export async function quickTapCheck(deps: PollDeps, payload: TapCheckPayload): Promise<void> {
+  const orgId = new ObjectId(payload.orgId)
+  const run = await deps.data
+    .forOrg(orgId)
+    .collection<TenantDoc & { status: string; updatedAt: Date; accountId: ObjectId; contactId: ObjectId }>('automation_runs')
+    .findOne({ _id: new ObjectId(payload.runId) }, { projection: { status: 1, updatedAt: 1, accountId: 1, contactId: 1 } })
+  // Tapped, finished, or waiting on a newer button (which has its own checks): nothing more to do here.
+  if (!run || run.status !== 'waiting' || run.updatedAt.getTime() !== new Date(payload.waitingSince).getTime()) return
+  await checkPersonForTaps(deps, { orgId, accountId: run.accountId, contactId: run.contactId, since: new Date(run.updatedAt.getTime() - TAP_SLACK_MS) })
+  const next = QUICK_TAP_CHECKS[payload.check + 1]
+  if (next !== undefined) await deps.queue.enqueue({ type: TAP_CHECK_JOB, payload: { ...payload, check: payload.check + 1 } }, { delaySec: next })
 }

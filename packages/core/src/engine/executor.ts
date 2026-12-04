@@ -6,6 +6,7 @@ import type { AutomationDoc } from '../automations/service.ts'
 import type { ObjectId, TenantScope } from '../db/index.ts'
 import { ProviderError } from '../errors.ts'
 import type { CommentDoc, ContactDoc } from '../events/process.ts'
+import { scheduleQuickTapChecks } from '../events/poll.ts'
 import { getProvider } from '../providers/registry.ts'
 import type { OutboundMessage, ProviderContext, SocialProvider } from '../providers/types.ts'
 import { decryptSecret } from '../security/crypto.ts'
@@ -131,6 +132,13 @@ export async function executeRun(deps: EngineDeps, orgId: ObjectId, runId: Objec
       }
       if (outcome.kind === 'wait') {
         await runs.updateOne({ _id: run._id, lockToken }, { ...advance, $set: { status: 'waiting', ...release, updatedAt: now } })
+        // Where taps can be read from the conversation, look for this one in a few seconds (the minute
+        // check covers it if scheduling fails).
+        if (ctx.provider.listMessagesFrom) {
+          await scheduleQuickTapChecks(deps.queue, orgId, run._id, now).catch((err: unknown) =>
+            deps.logger.warn({ err, runId: run._id.toHexString() }, 'quick tap check not scheduled; the minute check covers it'),
+          )
+        }
         return
       }
       if (outcome.kind === 'fail') {

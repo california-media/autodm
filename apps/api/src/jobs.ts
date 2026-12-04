@@ -4,7 +4,7 @@ import { ObjectId } from '@autodm/core/db'
 import type { Env } from '@autodm/core/env'
 import { handleProcessedEvent, RUN_STEP_JOB, runStepJob } from '@autodm/core/engine'
 import { NonRetryableJobError } from '@autodm/core/errors'
-import { processEvent } from '@autodm/core/events'
+import { processEvent, quickTapCheck, TAP_CHECK_JOB } from '@autodm/core/events'
 import type { Logger } from '@autodm/core/log'
 import { syncPosts } from '@autodm/core/posts'
 import { MAX_RECEIVE_COUNT } from '@autodm/core/queue'
@@ -16,6 +16,7 @@ import { z } from 'zod'
 const accountJob = z.object({ orgId: z.string().regex(/^[0-9a-f]{24}$/i), accountId: z.string().regex(/^[0-9a-f]{24}$/i) })
 const eventJob = z.object({ eventId: z.string() })
 const runJob = z.object({ orgId: z.string().regex(/^[0-9a-f]{24}$/i), runId: z.string().regex(/^[0-9a-f]{24}$/i) })
+const tapCheckJob = runJob.extend({ waitingSince: z.iso.datetime(), check: z.number().int().min(0).max(100) })
 
 function parse<S extends z.ZodType>(schema: S, payload: unknown): z.infer<S> {
   const result = schema.safeParse(payload)
@@ -42,6 +43,11 @@ export function buildJobHandlers(deps: { data: DataAccess; env: Env; queue: JobQ
       await runStepJob(engine(ctx.logger), new ObjectId(orgId), new ObjectId(runId), {
         finalAttempt: ctx.finalAttempt ?? ctx.attempt >= MAX_RECEIVE_COUNT,
       })
+    },
+
+    // A few seconds after a button: look for the tap in the conversation (Meta may not notify).
+    [TAP_CHECK_JOB]: async (job, ctx) => {
+      await quickTapCheck({ data: deps.data, env: deps.env, keyring, logger: ctx.logger, queue: deps.queue }, parse(tapCheckJob, job.payload))
     },
 
     'posts.sync': async (job) => {
