@@ -76,6 +76,11 @@ export interface SocialProvider extends OAuthProvider {
    * Review): recent comments on recent posts, newer than `since`, as comment events.
    */
   listRecentComments?(ctx: ProviderContext, opts: { since: Date; mediaLimit: number }): Promise<NormalizedEvent[]>
+  /**
+   * One person's messages to this account since `since` (a button tap shows as its title), read from
+   * the conversation. For when the platform keeps taps but sends no message notifications.
+   */
+  listMessagesFrom?(ctx: ProviderContext, opts: { userId: string; username?: string; since: Date }): Promise<NormalizedEvent[]>
   verifyWebhook(req: { rawBody: string; headers: Headers }): boolean
   normalizeWebhookEvent(payload: unknown): NormalizedEvent[]
 }

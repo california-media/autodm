@@ -9,6 +9,7 @@ import type { JobQueue } from '../queue/types.ts'
 import { decryptSecret } from '../security/crypto.ts'
 import type { Keyring } from '../security/crypto.ts'
 import { storeEvents } from './ingest.ts'
+import type { ContactDoc } from './process.ts'
 
 const LOOKBACK_MS = 24 * 3_600_000
 /** Each check re-reads a little before the last one, so a comment can't slip between two checks. */
@@ -62,6 +63,66 @@ export async function pollComments(deps: PollDeps, now = new Date()): Promise<{ 
       if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'comment check found new comments')
     } catch (err) {
       deps.logger.warn({ err, accountId: account._id.toHexString() }, 'comment check failed; will try again')
+    }
+  }
+  return result
+}
+
+/** A reply counts as a tap only within 24 h of the button (engine rule), so older waits aren't read. */
+const TAP_WINDOW_MS = 24 * 3_600_000
+/** The button goes out just before the run starts waiting: read a little earlier so a quick tap isn't missed. */
+const TAP_SLACK_MS = 60_000
+const PEOPLE_PER_CHECK = 50
+
+/**
+ * Tap check: for people a run is waiting on, read their conversation and feed new messages (button taps
+ * show as their title) into the normal pipeline. Meta keeps taps in the conversation even when it sends
+ * no message notification. Same event key as a notification, so each tap is handled once.
+ */
+export async function pollTaps(deps: PollDeps, now = new Date()): Promise<{ people: number; taps: number }> {
+  const providerFor = deps.providerFor ?? ((id) => getProvider(deps.env, id))
+  const db = await deps.data.db()
+  // Maintenance scan across workspaces: ids and wait times only; details are read through each workspace scope.
+  const waiting = await db
+    .collection<{ _id: ObjectId; orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; updatedAt: Date }>('automation_runs')
+    .find({ status: 'waiting', updatedAt: { $gte: new Date(now.getTime() - TAP_WINDOW_MS), $lte: now } }, { projection: { orgId: 1, accountId: 1, contactId: 1, updatedAt: 1 } })
+    .sort({ updatedAt: -1 })
+    .toArray()
+
+  // One read per person: their earliest wait decides how far back to look.
+  const people = new Map<string, { orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; since: Date }>()
+  for (const run of waiting) {
+    if (!run.accountId || !run.contactId) continue
+    const key = `${run.accountId.toHexString()}:${run.contactId.toHexString()}`
+    const since = new Date(run.updatedAt.getTime() - TAP_SLACK_MS)
+    const seen = people.get(key)
+    if (seen) seen.since = since < seen.since ? since : seen.since
+    else if (people.size < PEOPLE_PER_CHECK) people.set(key, { orgId: run.orgId, accountId: run.accountId, contactId: run.contactId, since })
+  }
+
+  const result = { people: 0, taps: 0 }
+  for (const person of people.values()) {
+    const scope = deps.data.forOrg(person.orgId)
+    const account = await scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: person.accountId, status: 'active' })
+    if (!account) continue
+    const provider = providerFor(account.provider)
+    if (!provider.listMessagesFrom) continue
+    const contact = await scope.collection<ContactDoc>('contacts').findOne({ _id: person.contactId })
+    if (!contact) continue
+    const who = { providerUserId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}) }
+    try {
+      const found = await provider.listMessagesFrom(
+        { providerAccountId: account.providerAccountId, accessToken: decryptSecret(account.token, deps.keyring), scope, accountId: account._id },
+        { userId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}), since: person.since },
+      )
+      // Found in this person's thread, so it's theirs, whatever id the conversation shows for them.
+      const events = found.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
+      const { accepted } = await storeEvents(deps, provider.id, events)
+      result.people++
+      result.taps += accepted
+      if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'tap check found taps Meta did not send')
+    } catch (err) {
+      deps.logger.warn({ err, accountId: account._id.toHexString() }, 'tap check failed; will try again')
     }
   }
   return result

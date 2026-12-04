@@ -399,3 +399,61 @@ describe('Instagram messages check (live test 2026-11-30)', () => {
     await expect(createInstagramProvider(env, fetchImpl).checkMessagingAccess(ctx)).rejects.toMatchObject({ providerCode: 'token_invalid' })
   })
 })
+
+// Meta keeps every tap in the conversation even when it sends no message notification, so AutoDM
+// reads the thread of the person it's waiting on.
+describe('messages from one person (tap check without message notifications)', () => {
+  const since = new Date('2026-12-04T11:48:20Z')
+  const thread = {
+    data: [
+      {
+        participants: { data: [{ id: IG, username: 'shop' }, { id: 'IGSID-7', username: 'waqar' }] },
+        messages: {
+          data: [
+            { id: 'mid-3', message: "I'm following ✅", from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:48:26+0000' },
+            { id: 'mid-2', message: '', from: { id: IG, username: 'shop' }, created_time: '2026-12-04T11:48:22+0000' },
+            { id: 'mid-1', message: 'old tap', from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:25:22+0000' },
+          ],
+        },
+      },
+    ],
+  }
+
+  it("returns the person's messages since the button, as taps, from that person's thread only", async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: thread } })
+    const events = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', username: 'waqar', since })
+    expect(events).toEqual([
+      {
+        provider: 'instagram',
+        accountProviderId: IG,
+        kind: 'postback',
+        actor: { providerUserId: 'IGSID-7', username: 'waqar' },
+        objectId: 'mid-3',
+        text: "I'm following ✅",
+        occurredAt: new Date('2026-12-04T11:48:26Z'),
+        isEcho: false,
+      },
+    ])
+    const url = new URL(calls[0]!.url)
+    expect(url.searchParams.get('platform')).toBe('instagram')
+    expect(url.searchParams.get('user_id')).toBe('IGSID-7')
+    expect(url.searchParams.get('appsecret_proof')).toBeTruthy()
+  })
+
+  it("finds the thread by username when the commenter's id isn't their messaging id", async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (input: string | URL | Request) => {
+      calls.push(String(input))
+      const body = String(input).includes('user_id=') ? { data: [] } : thread
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const events = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'COMMENT-ID-9', username: 'waqar', since })
+    expect(events.map((e) => e.objectId)).toEqual(['mid-3'])
+    expect(calls).toHaveLength(2)
+  })
+
+  it('returns nothing when the person has no thread', async () => {
+    const { fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: { data: [] } } })
+    expect(await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since })).toEqual([])
+  })
+})

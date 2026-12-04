@@ -11,7 +11,7 @@ import type { SocialProvider } from '../providers/types.ts'
 import type { QueueJob } from '../queue/types.ts'
 import { encryptSecret, parseKeyring } from '../security/crypto.ts'
 import { getTestDb } from '../testing/mongo.ts'
-import { pollComments } from './poll.ts'
+import { pollComments, pollTaps } from './poll.ts'
 
 const env = loadEnv({
   APP_ORIGIN: 'https://app.example.test',
@@ -93,5 +93,67 @@ describe('comment check (polling fallback for missing webhooks)', () => {
     const provider = { ...createMockProvider(env), listRecentComments } as SocialProvider
     await pollComments({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
     expect(listRecentComments).not.toHaveBeenCalledWith(expect.objectContaining({ providerAccountId: quiet.providerAccountId }), expect.anything())
+  })
+})
+
+describe('tap check (Meta keeps taps in the conversation but may send no notification)', () => {
+  async function waiting(opts: { waitingSince: Date; status?: string }) {
+    const a = await seed({ automation: true })
+    const scope = data.forOrg(a.orgId)
+    const contactId = await scope.collection('contacts').insertOne({ accountId: a.accountId, providerUserId: `fan-${a.orgId.toHexString()}`, username: 'waqar' } as never)
+    await scope.collection('automation_runs').insertOne({
+      automationId: new ObjectId(), version: 1, accountId: a.accountId, contactId, status: opts.status ?? 'waiting', cursor: 'wait_tap',
+      createdAt: opts.waitingSince, updatedAt: opts.waitingSince,
+    } as never)
+    return { ...a, contactId, providerUserId: `fan-${a.orgId.toHexString()}` }
+  }
+  const tap = (accountProviderId: string, id: string, at: Date): NormalizedEvent => ({
+    provider: 'instagram', accountProviderId, kind: 'postback', actor: { providerUserId: 'IGSID-other-id', username: 'waqar' },
+    objectId: id, text: "I'm following ✅", occurredAt: at, isEcho: false,
+  })
+
+  it('feeds a tap Meta never sent into the normal pipeline, as the person the run waits for', async () => {
+    const w = await waiting({ waitingSince: new Date(NOW.getTime() - 120_000) })
+    const listMessagesFrom = vi.fn(async () => [tap(w.providerAccountId, `mid-${w.orgId.toHexString()}`, new Date(NOW.getTime() - 60_000))])
+    const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
+    await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
+
+    const stored = await db.collection('webhook_events').findOne({ dedupeKey: `postback:mid-${w.orgId.toHexString()}` })
+    // Same key a webhook for this tap would get, so a late notification is a harmless duplicate.
+    expect(stored?.event.actor).toEqual({ providerUserId: w.providerUserId, username: 'waqar' })
+    expect(jobs.filter((j) => j.type === 'event.process')).toHaveLength(1)
+    const [, opts] = listMessagesFrom.mock.calls[0] as unknown as [unknown, { userId: string; username?: string; since: Date }]
+    expect(opts).toMatchObject({ userId: w.providerUserId, username: 'waqar' })
+    // Starts a little before the run began waiting (the button goes out just before that).
+    expect(opts.since.getTime()).toBeLessThanOrEqual(NOW.getTime() - 120_000)
+  })
+
+  it('handles each tap once however many checks see it', async () => {
+    const w = await waiting({ waitingSince: new Date(NOW.getTime() - 120_000) })
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [tap(w.providerAccountId, `once-${w.orgId.toHexString()}`, NOW)] } as SocialProvider
+    const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
+    await pollTaps(deps, NOW)
+    await pollTaps(deps, NOW)
+    expect(await db.collection('webhook_events').countDocuments({ dedupeKey: `postback:once-${w.orgId.toHexString()}` })).toBe(1)
+    expect(jobs.filter((j) => j.type === 'event.process')).toHaveLength(1)
+  })
+
+  it("skips runs that aren't waiting, or waited longer than a reply still counts as a tap (24 h)", async () => {
+    const stale = await waiting({ waitingSince: new Date(NOW.getTime() - 25 * 3_600_000) })
+    const done = await waiting({ waitingSince: new Date(NOW.getTime() - 60_000), status: 'completed' })
+    const listMessagesFrom = vi.fn(async () => [])
+    const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
+    await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
+    const askedFor = listMessagesFrom.mock.calls.map((c) => (c as unknown as [unknown, { userId: string }])[1].userId)
+    expect(askedFor).not.toContain(stale.providerUserId)
+    expect(askedFor).not.toContain(done.providerUserId)
+  })
+
+  it('ignores messages from before the run started waiting', async () => {
+    const w = await waiting({ waitingSince: new Date(NOW.getTime() - 60_000) })
+    const old = tap(w.providerAccountId, `old-${w.orgId.toHexString()}`, new Date(NOW.getTime() - 3_600_000))
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [old] } as SocialProvider
+    await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
+    expect(await db.collection('webhook_events').countDocuments({ dedupeKey: `postback:old-${w.orgId.toHexString()}` })).toBe(0)
   })
 })
