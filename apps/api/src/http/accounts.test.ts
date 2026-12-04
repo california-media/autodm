@@ -209,4 +209,38 @@ describe('choosing the Instagram login for a connection', () => {
     expect(state?.via).toBe('instagram')
     expect((await both.request(`/v1/w/${slug}/accounts/connect`, { cookie, body: { provider: 'instagram', via: 'tiktok' } })).status).toBe(400)
   })
+
+  // Review 2026-12-04: a deploy that flips INSTAGRAM_LOGIN mid-connection can't make the callback use the other login.
+  it('remembers the login the setting chose when the connection started, not only an asked-for one', async () => {
+    const meta = { META_APP_ID: 'app-1', META_APP_SECRET: 'meta-secret', META_WEBHOOK_VERIFY_TOKEN: 'verify', META_LOGIN_CONFIG_ID: 'cfg-1' }
+    const ig = { INSTAGRAM_APP_ID: 'ig-app-1', INSTAGRAM_APP_SECRET: 'ig-secret' }
+    for (const [login, host] of [
+      ['unified', 'www.facebook.com'],
+      ['instagram', 'www.instagram.com'],
+    ] as const) {
+      const hx = await createHarness({ ...meta, ...ig, INSTAGRAM_LOGIN: login })
+      const cookie = await hx.signUpVerified('Ida', `ida.${login}@x.test`)
+      const { slug } = await hx.createWorkspace(cookie, 'Ida Shop')
+      const res = await hx.request(`/v1/w/${slug}/accounts/connect`, { cookie, body: { provider: 'instagram' } })
+      expect(res.status).toBe(200)
+      const url = new URL(connectStartResponseSchema.parse(await res.json()).url)
+      expect(url.host).toBe(host)
+      const state = await hx.data.system<{ _id: string; via?: string }>('oauth_states').findOne({ _id: url.searchParams.get('state') ?? '' })
+      expect(state?.via).toBe(login)
+    }
+  })
+
+  it('refuses a login that is not set up before storing a connection attempt', async () => {
+    const unifiedOnly = await createHarness({
+      META_APP_ID: 'app-1',
+      META_APP_SECRET: 'meta-secret',
+      META_WEBHOOK_VERIFY_TOKEN: 'verify',
+      META_LOGIN_CONFIG_ID: 'cfg-1',
+    })
+    const cookie = await unifiedOnly.signUpVerified('Uma', 'uma@x.test')
+    const { slug } = await unifiedOnly.createWorkspace(cookie, 'Uma Shop')
+    const res = await unifiedOnly.request(`/v1/w/${slug}/accounts/connect`, { cookie, body: { provider: 'instagram', via: 'instagram' } })
+    expect(res.status).toBe(404)
+    expect(await unifiedOnly.data.system('oauth_states').countDocuments({})).toBe(0)
+  })
 })

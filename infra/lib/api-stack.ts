@@ -33,9 +33,10 @@ export interface ApiStackProps extends StackProps {
   smtpPort?: number
   /** Practice Instagram account; refused by env validation when stage is prod. */
   enableMockProvider: boolean
-  /** Instagram Login (no Facebook Page): the Instagram app ID. Its secret, INSTAGRAM_APP_SECRET, comes from SSM. */
-  instagramAppId?: string
-  /** Which login new Instagram connections use; default `unified`. Connected accounts keep working either way. */
+  /**
+   * Which login new Instagram connections use; default `unified`. Connected accounts keep working either way.
+   * Instagram Login's app id and secret (INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET) come from SSM.
+   */
   instagramLogin?: 'unified' | 'instagram'
 }
 
@@ -56,11 +57,6 @@ export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props)
     const { stage } = props
-    const instagramLogin = props.instagramLogin ?? 'unified'
-    // The API refuses to start with INSTAGRAM_LOGIN=instagram and no app id, so stop the deploy instead.
-    if (instagramLogin === 'instagram' && !props.instagramAppId) {
-      throw new Error('INSTAGRAM_LOGIN=instagram needs INSTAGRAM_APP_ID (see docs/deployment.md)')
-    }
 
     this.dlq = new sqs.Queue(this, 'JobsDlq', {
       retentionPeriod: Duration.days(14),
@@ -94,12 +90,10 @@ export class ApiStack extends Stack {
       SMTP_PORT: String(props.smtpPort ?? 465),
       SMTP_USER: props.smtpUser,
       ENABLE_MOCK_PROVIDER: String(props.enableMockProvider),
-      INSTAGRAM_LOGIN: instagramLogin,
+      INSTAGRAM_LOGIN: props.instagramLogin ?? 'unified',
     }
     // An empty COOKIE_DOMAIN would fail env validation at cold start, so omit it entirely when unset.
     if (props.cookieDomain) environment.COOKIE_DOMAIN = props.cookieDomain
-    // Same for the Instagram app id.
-    if (props.instagramAppId) environment.INSTAGRAM_APP_ID = props.instagramAppId
 
     const label = (name: 'api' | 'worker' | 'cron') => name.charAt(0).toUpperCase() + name.slice(1)
     const fn = (name: 'api' | 'worker' | 'cron', memorySize: number, timeout: Duration) =>

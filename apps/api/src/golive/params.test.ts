@@ -83,25 +83,25 @@ describe('go-live parameters', () => {
   describe('Instagram Login settings (2026-12-04)', () => {
     const withInstagram = { ...good, INSTAGRAM_APP_ID: '5550001112', INSTAGRAM_APP_SECRET: 'ig-secret-value', INSTAGRAM_LOGIN: 'instagram' }
 
-    it('stores the Instagram app secret in SSM as a SecureString, but not the app id or the login choice', () => {
+    it('stores the Instagram app id and secret in SSM (like META_APP_ID), but not the login choice', () => {
       const result = validateGoLive(withInstagram, 'prod')
       expect(result.errors).toEqual([])
       const secret = result.params.find((p) => p.name === '/autodm/prod/INSTAGRAM_APP_SECRET')
       expect(secret).toMatchObject({ value: 'ig-secret-value', secure: true })
-      const names = result.params.map((p) => p.name)
-      expect(names).not.toContain('/autodm/prod/INSTAGRAM_APP_ID')
-      expect(names).not.toContain('/autodm/prod/INSTAGRAM_LOGIN')
+      // In SSM, a later `cdk deploy` from a shell without it can't drop it.
+      expect(result.params.find((p) => p.name === '/autodm/prod/INSTAGRAM_APP_ID')).toMatchObject({ value: '5550001112' })
+      expect(result.params.map((p) => p.name)).not.toContain('/autodm/prod/INSTAGRAM_LOGIN')
     })
 
-    it('passes the Instagram app id and the login choice to cdk deploy, never the secret', () => {
+    it('passes only the login choice to cdk deploy, never the Instagram app id or secret', () => {
       const cmd = deployCommand(withInstagram, 'prod')
-      expect(cmd).toContain('INSTAGRAM_APP_ID=5550001112')
       expect(cmd).toContain('INSTAGRAM_LOGIN=instagram')
+      expect(cmd).not.toContain('INSTAGRAM_APP_ID')
       expect(cmd).not.toContain('ig-secret-value')
       expect(cmd).not.toContain('INSTAGRAM_APP_SECRET')
     })
 
-    it('leaves them out of the deploy command when unset (the stack then uses unified)', () => {
+    it('leaves the login choice out of the deploy command when unset (the stack then uses unified)', () => {
       const cmd = deployCommand(good, 'prod')
       expect(cmd).not.toContain('INSTAGRAM_')
     })

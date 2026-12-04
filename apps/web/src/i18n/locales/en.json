@@ -270,6 +270,7 @@
       "connected": "Instagram connected.",
       "cancelled": "Connection cancelled.",
       "no_account": "No Instagram account was chosen. Connect again and tick your Instagram account on Meta's screen.",
+      "not_professional": "This Instagram account is a personal account. In Instagram, go to Settings → Account type and tools → Switch to professional account (Business or Creator), then connect again.",
       "account_in_use": "This account is already connected to another workspace.",
       "trial_already_used": "This account already used its free trial. Choose a plan to connect it here.",
       "invalid_state": "That link expired. Try connecting again.",

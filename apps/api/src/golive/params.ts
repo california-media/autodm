@@ -14,6 +14,8 @@ export const SSM_KEYS = [
   'META_APP_SECRET',
   'META_WEBHOOK_VERIFY_TOKEN',
   'META_LOGIN_CONFIG_ID',
+  // Instagram Login (no Facebook Page). The id lives in SSM like META_APP_ID, so no deploy can drop it.
+  'INSTAGRAM_APP_ID',
   'INSTAGRAM_APP_SECRET',
 ] as const
 
@@ -28,8 +30,7 @@ export const DEPLOY_KEYS = [
   'SMTP_HOST',
   'SMTP_USER',
   'META_GRAPH_VERSION',
-  // Instagram Login (no Facebook Page); the stack passes INSTAGRAM_LOGIN=unified when it is unset.
-  'INSTAGRAM_APP_ID',
+  // Which login new Instagram connections use; the stack passes INSTAGRAM_LOGIN=unified when it is unset.
   'INSTAGRAM_LOGIN',
 ] as const
 

@@ -99,24 +99,22 @@ describe('ApiStack', () => {
     expect(JSON.stringify(t.toJSON())).not.toMatch(/BETTER_AUTH_SECRET|TOKEN_ENCRYPTION_KEYS|SMTP_PASS|GOOGLE_CLIENT_SECRET|APP_SECRET/)
   })
 
-  it('uses Unified Login for new connections unless told otherwise, with no Instagram app id (2026-12-04)', () => {
+  it('uses Unified Login for new connections unless told otherwise (2026-12-04)', () => {
     t.hasResourceProperties('AWS::Lambda::Function', {
-      Environment: { Variables: Match.objectLike({ INSTAGRAM_LOGIN: 'unified', INSTAGRAM_APP_ID: Match.absent() }) },
+      Environment: { Variables: Match.objectLike({ INSTAGRAM_LOGIN: 'unified' }) },
     })
   })
 
-  it('passes the Instagram app id and the login choice to every Lambda (2026-12-04)', () => {
-    const withInstagram = synth({ instagramAppId: '5550001112', instagramLogin: 'instagram' })
+  it('passes the login choice to every Lambda; the Instagram app id and secret come from SSM (2026-12-04)', () => {
+    // Not checked here: the stack can't see SSM, and the API names a missing INSTAGRAM_APP_ID at cold start.
+    const withInstagram = synth({ instagramLogin: 'instagram' })
     const fns = withInstagram.findResources('AWS::Lambda::Function', { Properties: { Handler: Match.stringLikeRegexp('handler$') } })
     expect(Object.keys(fns)).toHaveLength(3)
     for (const fn of Object.values(fns)) {
-      expect(fn.Properties.Environment.Variables).toMatchObject({ INSTAGRAM_APP_ID: '5550001112', INSTAGRAM_LOGIN: 'instagram' })
+      expect(fn.Properties.Environment.Variables).toMatchObject({ INSTAGRAM_LOGIN: 'instagram' })
+      expect(fn.Properties.Environment.Variables.INSTAGRAM_APP_ID).toBeUndefined()
     }
-    expect(JSON.stringify(withInstagram.toJSON())).not.toMatch(/INSTAGRAM_APP_SECRET/)
-  })
-
-  it('refuses Instagram Login without the Instagram app id, which would stop the API from starting (2026-12-04)', () => {
-    expect(() => synth({ instagramLogin: 'instagram' })).toThrow(/INSTAGRAM_APP_ID/)
+    expect(JSON.stringify(withInstagram.toJSON())).not.toMatch(/INSTAGRAM_APP_(ID|SECRET)/)
   })
 
   it('lets the Lambdas read only their own SSM path', () => {

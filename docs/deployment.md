@@ -103,6 +103,8 @@ Use cases → Instagram → **API setup with Instagram login** tab:
 | Instagram app ID (top of the tab) | goes in `INSTAGRAM_APP_ID` |
 | Instagram app secret (same place, click Show) | goes in `INSTAGRAM_APP_SECRET`. Never press Reset |
 | Set up Instagram business login → Business login settings → **OAuth redirect URIs** | add `https://api.autodm.voycell.com/v1/oauth/instagram/callback` |
+| Business login settings → **Deauthorize callback URL** | `https://api.autodm.voycell.com/meta/deauthorize` |
+| Business login settings → **Data deletion request URL** | `https://api.autodm.voycell.com/meta/data-deletion` |
 | Configure webhooks → Callback URL | `https://api.autodm.voycell.com/webhooks/instagram` |
 | Configure webhooks → Verify token | the same value as `META_WEBHOOK_VERIFY_TOKEN` |
 | Webhook fields to subscribe | `comments`, `messages`, `messaging_postbacks` |
@@ -120,10 +122,10 @@ INSTAGRAM_APP_SECRET=<Instagram app secret>
 
 Then, in this order:
 
-1. `npm run golive:params -- --stage prod --file .env.production --apply` writes `INSTAGRAM_APP_SECRET` to SSM. (Or just that one: `aws ssm put-parameter --type SecureString --name /autodm/prod/INSTAGRAM_APP_SECRET --value '…'`.)
-2. Run the `cdk deploy` command it prints. It now carries `INSTAGRAM_APP_ID`, and `INSTAGRAM_LOGIN` when set; the stack sets `INSTAGRAM_LOGIN=unified` when it isn't.
+1. `npm run golive:params -- --stage prod --file .env.production --apply` writes `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` to SSM, like `META_APP_ID`. (Or just those two: `aws ssm put-parameter --type SecureString --name /autodm/prod/INSTAGRAM_APP_ID --value '…'`, and the same for `INSTAGRAM_APP_SECRET`.)
+2. Run the `cdk deploy` command it prints. It carries `INSTAGRAM_LOGIN` when set; the stack sets `INSTAGRAM_LOGIN=unified` when it isn't. The app ID and secret are not in it: the Lambdas read them from SSM at cold start, so a later deploy can't drop them.
 
-The secret must be in SSM before the deploy: the API refuses to start with `INSTAGRAM_APP_ID` but no secret. The deploy itself stops if `INSTAGRAM_LOGIN=instagram` is set without `INSTAGRAM_APP_ID`.
+Put both values in SSM together: the API refuses to start with `INSTAGRAM_APP_ID` but no secret. The deploy can't check SSM, so it won't catch this.
 
 ### 3. Test before switching
 
@@ -131,9 +133,11 @@ Open `https://autodm.voycell.com/w/<workspace>/accounts?via=instagram` and click
 
 ### 4. Switch everyone
 
-Set `INSTAGRAM_LOGIN=instagram` in `.env.production`, run `npm run golive:params -- --stage prod --file .env.production`, and run the `cdk deploy` command it prints. From then on, Connect uses Instagram Login. Accounts connected with Unified Login keep working and don't need to reconnect.
+First check that `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` are in SSM (`aws ssm get-parameters-by-path --path /autodm/prod/ --query 'Parameters[].Name'`). The API refuses to start with `INSTAGRAM_LOGIN=instagram` and no `INSTAGRAM_APP_ID`, and the deploy can't check SSM for you.
 
-To switch back, set `INSTAGRAM_LOGIN=unified` (or remove the line) and deploy again. Keep `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` set while any account is connected with Instagram Login, or those accounts stop working.
+Then set `INSTAGRAM_LOGIN=instagram` in `.env.production`, run `npm run golive:params -- --stage prod --file .env.production`, and run the `cdk deploy` command it prints. From then on, Connect uses Instagram Login. Accounts connected with Unified Login keep working and don't need to reconnect. A connection already started when the deploy lands finishes with the login it started with.
+
+To switch back, set `INSTAGRAM_LOGIN=unified` (or remove the line) and deploy again. Keep `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` in SSM while any account is connected with Instagram Login, or those accounts stop working.
 
 ## Deploy the website (Hostinger)
 

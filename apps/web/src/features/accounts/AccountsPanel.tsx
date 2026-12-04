@@ -64,7 +64,8 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
     mutationFn: (account: ConnectedAccount) =>
       apiFetch(`/v1/w/${slug}/accounts/connect`, connectStartResponseSchema, {
         method: 'POST',
-        body: connectRequestBody(account.provider),
+        // Reconnect with the login the account was connected with (Instagram has two).
+        body: connectRequestBody(account.provider, window.location.search, account.login ?? undefined),
       }),
     onSuccess: ({ url }) => goTo(url),
   })

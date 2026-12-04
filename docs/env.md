@@ -39,7 +39,7 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `META_WEBHOOK_VERIFY_TOKEN` | with `META_APP_ID` | — | any long random string; paste the same value in the Meta webhook settings | **SSM** |
 | `META_LOGIN_CONFIG_ID` | with `META_APP_ID` | — | the **configuration ID** from Instagram use case → API setup with Unified login → Configure your app | **SSM** |
 | `INSTAGRAM_APP_SECRET` | no | — | the **Instagram app secret** (Instagram use case → API setup with Instagram login). Needed for Instagram Login; also accepted on webhook signatures | **SSM** |
-| `INSTAGRAM_APP_ID` | for Instagram Login | — | the **Instagram app ID** from the same tab | Lambda env |
+| `INSTAGRAM_APP_ID` | for Instagram Login | — | the **Instagram app ID** from the same tab. Set it together with `INSTAGRAM_APP_SECRET` | **SSM** |
 | `INSTAGRAM_LOGIN` | no | `unified` | which login **Connect Instagram** uses for new connections: `unified` (Facebook Login for Business) or `instagram` (Instagram Login, no Facebook Page). Accounts already connected keep working either way | Lambda env |
 | `META_GRAPH_VERSION` | no | `v27.0` | `v27.0` | Lambda env |
 
@@ -79,6 +79,5 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `SMTP_HOST` / `SMTP_USER` | yes | `smtp.hostinger.com` / `no-reply@example.com` | Outgoing mail server (the password goes in SSM as `SMTP_PASS`). |
 | `SMTP_PORT` | no | `465` | |
 | `ENABLE_MOCK_PROVIDER` | no | `true` on `dev` only | Practice Instagram account; refused on `prod`. |
-| `INSTAGRAM_APP_ID` | for Instagram Login | Instagram app ID | Passed to the Lambdas only when set. Put `INSTAGRAM_APP_SECRET` in SSM first. |
-| `INSTAGRAM_LOGIN` | no | `instagram` | Passed to the Lambdas; `unified` when unset. `instagram` needs `INSTAGRAM_APP_ID`, or the deploy stops. |
+| `INSTAGRAM_LOGIN` | no | `instagram` | Passed to the Lambdas; `unified` when unset. Put `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` in SSM before deploying `instagram`: the API refuses to start without them, and the deploy can't check SSM. |
 | `CDK_DEFAULT_ACCOUNT` / `CDK_DEFAULT_REGION` | set by the AWS CLI profile | `eu-central-1` | Target account and region. |

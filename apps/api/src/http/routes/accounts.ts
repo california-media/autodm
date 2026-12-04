@@ -17,6 +17,8 @@ export function connectResultFor(err: unknown): ConnectResult {
   if (isAppError(err) && (err.code === 'account_in_use' || err.code === 'trial_already_used')) return err.code
   const reason = isAppError(err) ? (err.details as { reason?: string } | undefined)?.reason : undefined
   if (reason === 'instagram_no_account') return 'no_account'
+  // Instagram Login refuses personal accounts; the person can switch to Business or Creator and retry.
+  if (reason === 'instagram_account_type') return 'not_professional'
   return 'failed'
 }
 
@@ -44,15 +46,21 @@ export function accountRoutes(deps: AppDeps) {
       return c.json(body)
     })
     .post('/w/:workspace/accounts/connect', user, manager, async (c) => {
-      const { provider: id, via } = await parseBody(c, connectStartSchema)
+      const { provider: id, via: asked } = await parseBody(c, connectStartSchema)
       const provider = getProvider(deps.env, id)
+      // Instagram: settle the login now, so a deploy that changes INSTAGRAM_LOGIN mid-connection can't
+      // make the callback finish with the other one.
+      const via = id === 'instagram' ? (asked ?? deps.env.INSTAGRAM_LOGIN) : asked
+      const urlFor = (state: string) => provider.authorizationUrl({ state, redirectUri: callbackUrl(id), ...(via ? { via } : {}) })
+      // Throws (404) when that login isn't set up, before a connection attempt is stored.
+      urlFor('')
       const state = await createOAuthState(deps.data, {
         orgId: c.get('tenant').orgId,
         userId: c.get('user').id,
         provider: id,
         ...(via ? { via } : {}),
       })
-      return c.json({ url: provider.authorizationUrl({ state, redirectUri: callbackUrl(id), ...(via ? { via } : {}) }) })
+      return c.json({ url: urlFor(state) })
     })
     .delete('/w/:workspace/accounts/:id', user, manager, async (c) => {
       await disconnectAccount(
