@@ -5,13 +5,17 @@ import type { Context } from 'hono'
 import type { AppDeps, AppEnv } from '../types.ts'
 
 /** Meta's required app callbacks (configured in the Meta developer dashboard). */
-export function metaRoutes(deps: AppDeps, appSecret: string) {
+export function metaRoutes(deps: AppDeps, appSecrets: string[]) {
   const keyring = parseKeyring(deps.env.TOKEN_ENCRYPTION_KEYS)
 
   const userFrom = async (c: Context<AppEnv>): Promise<string | null> => {
     const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)
     const signed = typeof body.signed_request === 'string' ? body.signed_request : ''
-    return parseSignedRequest(signed, appSecret)?.user_id ?? null
+    for (const secret of appSecrets) {
+      const userId = parseSignedRequest(signed, secret)?.user_id
+      if (userId) return userId
+    }
+    return null
   }
   const invalid = (c: Context<AppEnv>) =>
     c.json({ error: { code: 'invalid_signed_request', message: 'Invalid signed request', requestId: c.get('requestId') } }, 400)

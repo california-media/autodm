@@ -122,3 +122,22 @@ describe('Meta callbacks', () => {
     expect((await plain.app.request('/meta/deauthorize', form('x.y'))).status).toBe(404)
   })
 })
+
+// Option C: people who connected with Instagram Login remove AutoDM in Instagram; Meta then signs these
+// callbacks with the Instagram app secret.
+describe('Meta callbacks for Instagram Login', () => {
+  it('accepts requests signed with the Instagram app secret as well as the Meta app secret', async () => {
+    const both = await createHarness({
+      META_APP_ID: '123',
+      META_APP_SECRET: SECRET,
+      META_WEBHOOK_VERIFY_TOKEN: 'verify-me',
+      META_LOGIN_CONFIG_ID: 'cfg',
+      INSTAGRAM_APP_ID: 'ig-app',
+      INSTAGRAM_APP_SECRET: 'ig-app-secret',
+    })
+    const viaInstagram = await both.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER }, 'ig-app-secret')))
+    const viaMeta = await both.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER })))
+    const forged = await both.app.request('/meta/deauthorize', form(signedRequest({ algorithm: 'HMAC-SHA256', user_id: IG_USER }, 'wrong')))
+    expect([viaInstagram.status, viaMeta.status, forged.status]).toEqual([200, 200, 400])
+  })
+})

@@ -44,10 +44,15 @@ export function accountRoutes(deps: AppDeps) {
       return c.json(body)
     })
     .post('/w/:workspace/accounts/connect', user, manager, async (c) => {
-      const { provider: id } = await parseBody(c, connectStartSchema)
+      const { provider: id, via } = await parseBody(c, connectStartSchema)
       const provider = getProvider(deps.env, id)
-      const state = await createOAuthState(deps.data, { orgId: c.get('tenant').orgId, userId: c.get('user').id, provider: id })
-      return c.json({ url: provider.authorizationUrl({ state, redirectUri: callbackUrl(id) }) })
+      const state = await createOAuthState(deps.data, {
+        orgId: c.get('tenant').orgId,
+        userId: c.get('user').id,
+        provider: id,
+        ...(via ? { via } : {}),
+      })
+      return c.json({ url: provider.authorizationUrl({ state, redirectUri: callbackUrl(id), ...(via ? { via } : {}) }) })
     })
     .delete('/w/:workspace/accounts/:id', user, manager, async (c) => {
       await disconnectAccount(
@@ -81,7 +86,12 @@ export function accountRoutes(deps: AppDeps) {
       let identities
       try {
         const provider = getProvider(deps.env, state.provider)
-        identities = await provider.exchangeCode({ code: c.req.query('code') ?? '', redirectUri: callbackUrl(state.provider) })
+        // Finish with the login the connection started with (Instagram has two).
+        identities = await provider.exchangeCode({
+          code: c.req.query('code') ?? '',
+          redirectUri: callbackUrl(state.provider),
+          ...(state.via ? { via: state.via } : {}),
+        })
       } catch (err) {
         const result = connectResultFor(err)
         if (result === 'failed') c.get('logger').error({ err, provider: state.provider }, 'account connection failed')

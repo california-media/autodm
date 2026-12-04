@@ -18,7 +18,8 @@ export const connectedAccountSchema = z.object({
 
 export const accountListSchema = z.object({ accounts: z.array(connectedAccountSchema) })
 
-export const connectStartSchema = z.object({ provider: providerIdSchema })
+/** `via`: for Instagram, which login to use for this connection (`instagram` = Instagram Login, no Facebook Page). */
+export const connectStartSchema = z.object({ provider: providerIdSchema, via: z.enum(['unified', 'instagram']).optional() })
 export const connectStartResponseSchema = z.object({ url: z.url() })
 
 /** Result codes the connect flow sends back to the app in `?connect=`. */

@@ -42,7 +42,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', accountDetailRoutes(deps))
   app.route('/v1', automationRoutes(deps))
   app.route('/v1', practiceRoutes(deps))
-  if (deps.env.META_APP_SECRET) app.route('/meta', metaRoutes(deps, deps.env.META_APP_SECRET))
+  // Instagram Login callbacks are signed with the Instagram app secret; Unified Login's with the Meta app secret.
+  const metaSecrets = [deps.env.META_APP_SECRET, deps.env.INSTAGRAM_APP_SECRET].filter((k): k is string => Boolean(k))
+  if (metaSecrets.length) app.route('/meta', metaRoutes(deps, metaSecrets))
   app.route('/webhooks', webhookRoutes(deps))
   if (deps.env.MAIL_DRIVER === 'dev') app.route('/v1/dev', devMailboxRoutes(deps))
   if (deps.env.ENABLE_SPIKE_ROUTES) app.route('/v1/spike', spikeRoutes(deps))

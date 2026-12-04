@@ -181,3 +181,32 @@ describe('without billing (go-live final review I1)', () => {
     expect(await connect(owner, second, 'moving.account')).toBe(`${APP_ORIGIN}/w/${second}/accounts?connect=connected`)
   })
 })
+
+// Option C (2026-12-04): Instagram Login runs next to Unified Login; a connection can ask for it.
+describe('choosing the Instagram login for a connection', () => {
+  it("opens Instagram's own login when the connection asks for it, Facebook's otherwise, and remembers the choice", async () => {
+    const both = await createHarness({
+      META_APP_ID: 'app-1',
+      META_APP_SECRET: 'meta-secret',
+      META_WEBHOOK_VERIFY_TOKEN: 'verify',
+      META_LOGIN_CONFIG_ID: 'cfg-1',
+      INSTAGRAM_APP_ID: 'ig-app-1',
+      INSTAGRAM_APP_SECRET: 'ig-secret',
+    })
+    const cookie = await both.signUpVerified('Ida', 'ida@x.test')
+    const { slug } = await both.createWorkspace(cookie, 'Ida Shop')
+    const start = async (body: Record<string, string>) => {
+      const res = await both.request(`/v1/w/${slug}/accounts/connect`, { cookie, body })
+      expect(res.status).toBe(200)
+      return new URL(connectStartResponseSchema.parse(await res.json()).url)
+    }
+    expect((await start({ provider: 'instagram' })).host).toBe('www.facebook.com')
+    const viaInstagram = await start({ provider: 'instagram', via: 'instagram' })
+    expect(viaInstagram.host).toBe('www.instagram.com')
+    expect(viaInstagram.searchParams.get('redirect_uri')).toBe(`${both.env.API_ORIGIN}/v1/oauth/instagram/callback`)
+    // The callback finishes with the login the connection started with.
+    const state = await both.data.system<{ _id: string; via?: string }>('oauth_states').findOne({ _id: viaInstagram.searchParams.get('state') ?? '' })
+    expect(state?.via).toBe('instagram')
+    expect((await both.request(`/v1/w/${slug}/accounts/connect`, { cookie, body: { provider: 'instagram', via: 'tiktok' } })).status).toBe(400)
+  })
+})
