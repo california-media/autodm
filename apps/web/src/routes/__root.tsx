@@ -2,15 +2,25 @@ import type { QueryClient } from '@tanstack/react-query'
 import { Outlet, createRootRouteWithContext } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../components/ui/button.tsx'
+import { RouteProgress } from '../components/ui/loading.tsx'
 
 export interface RouterContext {
   queryClient: QueryClient
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  component: Outlet,
+  component: RootLayout,
   notFoundComponent: NotFound,
 })
+
+function RootLayout() {
+  return (
+    <>
+      <RouteProgress />
+      <Outlet />
+    </>
+  )
+}
 
 function NotFound() {
   const { t } = useTranslation()

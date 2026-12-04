@@ -154,7 +154,7 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
             </DialogClose>
             <Button
               variant="destructive"
-              disabled={disconnect.isPending}
+              loading={disconnect.isPending}
               onClick={() => target && disconnect.mutate(target)}
             >
               {t('accounts.disconnectConfirm')}

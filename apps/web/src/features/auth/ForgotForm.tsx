@@ -36,7 +36,7 @@ export function ForgotForm() {
       <FormField label={t('auth.fields.email')} error={form.formState.errors.email?.message}>
         <Input type="email" autoComplete="email" inputMode="email" {...form.register('email')} />
       </FormField>
-      <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting}>
+      <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
         {t('auth.forgot.submit')}
       </Button>
     </form>

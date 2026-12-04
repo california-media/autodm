@@ -80,7 +80,7 @@ export function SignInForm({
           ) : null
         }
       />
-      <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
         {t('auth.signIn.submit')}
       </Button>
     </form>

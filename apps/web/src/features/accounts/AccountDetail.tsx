@@ -84,11 +84,11 @@ function TapButtons({ slug, accountId, item, onSent }: { slug: string; accountId
       <div className="flex flex-wrap gap-2">
         {taps.map((q) => (
           <span key={q.payload} className="contents">
-            <Button size="sm" variant="outline" disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: false })}>
+            <Button size="sm" variant="outline" loading={tap.isPending && tap.variables?.follow === false} disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: false })}>
               <Hand aria-hidden />
               {t('accountDetail.outbox.tap', { title: q.title, interpolation: { escapeValue: false } })}
             </Button>
-            <Button size="sm" variant="outline" disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: true })}>
+            <Button size="sm" variant="outline" loading={tap.isPending && tap.variables?.follow === true} disabled={tap.isPending} onClick={() => tap.mutate({ ...q, follow: true })}>
               <UserPlus aria-hidden />
               {t('accountDetail.outbox.followAndTap', { title: q.title, interpolation: { escapeValue: false } })}
             </Button>
@@ -200,7 +200,7 @@ export function AccountDetail({ slug, accountId, canManage }: { slug: string; ac
             title={t('accountDetail.posts.title')}
             aside={
               canManage ? (
-                <Button variant="ghost" size="sm" disabled={sync.isPending} onClick={() => sync.mutate()}>
+                <Button variant="ghost" size="sm" loading={sync.isPending} onClick={() => sync.mutate()}>
                   <RefreshCw aria-hidden />
                   {t('accountDetail.refreshPosts')}
                 </Button>

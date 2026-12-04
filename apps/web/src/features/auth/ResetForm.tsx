@@ -42,7 +42,7 @@ export function ResetForm({ token, onDone }: { token: string; onDone: () => void
         <PasswordInput autoComplete="new-password" {...form.register('confirm')} />
       </FormField>
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
         {t('auth.reset.submit')}
       </Button>
     </form>

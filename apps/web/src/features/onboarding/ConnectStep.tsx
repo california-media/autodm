@@ -44,7 +44,7 @@ export function ProviderList({ slug, providers }: { slug: string; providers: Pro
               {!p.available ? <p className="text-xs text-muted-foreground">{p.reason ?? t('onboarding.connect.unavailable')}</p> : null}
             </div>
             {p.available ? (
-              <Button size="sm" disabled={busy !== null} onClick={() => void connect(p.id)}>
+              <Button size="sm" loading={busy === p.id} disabled={busy !== null} onClick={() => void connect(p.id)}>
                 {t('onboarding.connect.connect')}
               </Button>
             ) : null}

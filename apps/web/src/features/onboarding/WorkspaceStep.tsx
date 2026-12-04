@@ -70,7 +70,7 @@ export function WorkspaceStep({
         </NativeSelect>
       </FormField>
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={busy}>
+      <Button type="submit" size="lg" className="w-full" loading={busy}>
         {t('onboarding.workspace.submit')}
       </Button>
     </form>

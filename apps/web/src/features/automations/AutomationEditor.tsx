@@ -211,6 +211,8 @@ function EditorForm({
   })
 
   const accountKnown = accounts.some((a) => a.id === form.accountId)
+  // Which button's action is running, so only that button spins.
+  const doing = run.isPending ? run.variables : null
   const submit = (action: Parameters<typeof run.mutate>[0]) => {
     if (action !== 'pause' && action !== 'resume') {
       const found = errorsOf(form)
@@ -487,30 +489,30 @@ function EditorForm({
             <div className="flex flex-wrap items-center gap-2">
               {isNew ? (
                 <>
-                  <Button type="button" disabled={run.isPending} onClick={() => submit('createAndActivate')}>
+                  <Button type="button" loading={doing === 'createAndActivate'} disabled={run.isPending} onClick={() => submit('createAndActivate')}>
                     {t('automations.editor.createAndActivate')}
                   </Button>
-                  <Button type="submit" variant="outline" disabled={run.isPending}>
+                  <Button type="submit" variant="outline" loading={doing === 'create'} disabled={run.isPending}>
                     {t('automations.editor.create')}
                   </Button>
                 </>
               ) : (
                 <>
                   {status === 'draft' || changesPending ? (
-                    <Button type="button" disabled={run.isPending} onClick={() => submit('activate')}>
+                    <Button type="button" loading={doing === 'activate'} disabled={run.isPending} onClick={() => submit('activate')}>
                       {status === 'draft' ? t('automations.editor.activate') : t('automations.editor.activateChanges')}
                     </Button>
                   ) : null}
-                  <Button type="submit" variant="outline" disabled={run.isPending || !dirty}>
+                  <Button type="submit" variant="outline" loading={doing === 'save'} disabled={run.isPending || !dirty}>
                     {t('automations.editor.save')}
                   </Button>
                   {status === 'active' ? (
-                    <Button type="button" variant="ghost" disabled={run.isPending} onClick={() => submit('pause')}>
+                    <Button type="button" variant="ghost" loading={doing === 'pause'} disabled={run.isPending} onClick={() => submit('pause')}>
                       <Pause aria-hidden />
                       {t('automations.editor.pause')}
                     </Button>
                   ) : status === 'paused' ? (
-                    <Button type="button" variant="ghost" disabled={run.isPending} onClick={() => submit('resume')}>
+                    <Button type="button" variant="ghost" loading={doing === 'resume'} disabled={run.isPending} onClick={() => submit('resume')}>
                       <Play aria-hidden />
                       {t('automations.editor.resume')}
                     </Button>

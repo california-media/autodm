@@ -48,7 +48,7 @@ export function SignUpForm({ onSignedUp }: { onSignedUp: (email: string) => void
         <PasswordInput autoComplete="new-password" {...form.register('password')} />
       </FormField>
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
         {t('auth.signUp.submit')}
       </Button>
       <p className="text-center text-xs leading-relaxed text-muted-foreground">

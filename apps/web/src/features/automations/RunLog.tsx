@@ -77,7 +77,7 @@ export function RunLog({
                 <p className="min-w-0 text-[0.9375rem] font-medium break-words">{runHeadline(t, run)}</p>
                 <div className="flex items-center gap-2">
                   {canManage && run.canRetry ? (
-                    <Button variant="outline" size="sm" disabled={retry.isPending} onClick={() => retry.mutate(run.id)}>
+                    <Button variant="outline" size="sm" loading={retry.isPending && retry.variables === run.id} disabled={retry.isPending} onClick={() => retry.mutate(run.id)}>
                       <RotateCw aria-hidden />
                       {t('automations.runs.retry')}
                     </Button>

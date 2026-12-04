@@ -25,7 +25,7 @@ export function GoogleButton({ enabled }: { enabled: boolean }) {
       variant="outline"
       size="lg"
       className="w-full"
-      disabled={busy}
+      loading={busy}
       onClick={() => {
         setBusy(true)
         void authClient.signIn.social({

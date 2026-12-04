@@ -75,7 +75,7 @@ export function AccountHealth({
                 </ul>
                 {/* AutoDM never managed to ask Instagram for comments: let the owner ask again. */}
                 {canManage && health.signup === 'unknown' ? (
-                  <Button variant="outline" size="sm" className="justify-self-start" disabled={retry.isPending} onClick={() => retry.mutate()}>
+                  <Button variant="outline" size="sm" className="justify-self-start" loading={retry.isPending} onClick={() => retry.mutate()}>
                     <RefreshCw aria-hidden />
                     {t('accountDetail.health.retry')}
                   </Button>
@@ -91,7 +91,7 @@ export function AccountHealth({
             <p className="font-medium">{t('accountDetail.health.problem')}</p>
             {problemText ? <p className="text-sm text-muted-foreground">{problemText}</p> : null}
             {canManage && health.signup === 'failed' ? (
-              <Button variant="outline" size="sm" className="justify-self-start" disabled={retry.isPending} onClick={() => retry.mutate()}>
+              <Button variant="outline" size="sm" className="justify-self-start" loading={retry.isPending} onClick={() => retry.mutate()}>
                 <RefreshCw aria-hidden />
                 {t('accountDetail.health.retry')}
               </Button>
@@ -108,7 +108,7 @@ export function AccountHealth({
             <p className="text-sm text-muted-foreground">{t('accountDetail.messages.fix')}</p>
             {health.missedMessages > 0 ? <p className="text-sm">{t('accountDetail.messages.waiting', { count: health.missedMessages })}</p> : null}
             {canManage ? (
-              <Button variant="outline" size="sm" className="justify-self-start" disabled={checkMessages.isPending} onClick={() => checkMessages.mutate()}>
+              <Button variant="outline" size="sm" className="justify-self-start" loading={checkMessages.isPending} onClick={() => checkMessages.mutate()}>
                 <RefreshCw aria-hidden />
                 {t('accountDetail.messages.check')}
               </Button>

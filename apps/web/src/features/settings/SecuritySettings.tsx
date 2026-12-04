@@ -63,7 +63,7 @@ function ChangePassword() {
         </FormField>
         <FormError message={error} />
         <div className="flex items-center gap-4">
-          <Button type="submit" disabled={busy || !current || !next}>
+          <Button type="submit" loading={busy} disabled={!current || !next}>
             {t('settings.security.password.submit')}
           </Button>
           {done ? (
@@ -157,7 +157,7 @@ export function TwoFactorSettings({ enabled, onChanged }: { enabled: boolean; on
                 <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
               </FormField>
               <FormError message={error} />
-              <Button type="submit" disabled={busy || !password}>
+              <Button type="submit" loading={busy} disabled={!password}>
                 {t('settings.security.twoFactor.continue')}
               </Button>
             </form>
@@ -174,7 +174,7 @@ export function TwoFactorSettings({ enabled, onChanged }: { enabled: boolean; on
                 <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="tracking-[0.3em] tabular-nums" />
               </FormField>
               <FormError message={error} />
-              <Button type="submit" disabled={busy || code.trim().length < 6}>
+              <Button type="submit" loading={busy} disabled={code.trim().length < 6}>
                 {t('settings.security.twoFactor.verify')}
               </Button>
             </form>

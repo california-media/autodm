@@ -42,7 +42,7 @@ export function TwoFactorForm({ onVerified }: { onVerified: () => void }) {
         />
       </FormField>
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={busy || code.trim().length < (backup ? 6 : 6)}>
+      <Button type="submit" size="lg" className="w-full" loading={busy} disabled={code.trim().length < 6}>
         {t('auth.twoFactor.submit')}
       </Button>
       <Button type="button" variant="link" onClick={() => setBackup((b) => !b)}>

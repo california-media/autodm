@@ -134,6 +134,20 @@
   }
 }
 
+/* Page-change bar: a short segment sweeping across the top edge. */
+@keyframes route-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@utility animate-route-progress {
+  animation: route-progress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* Tailwind v4 positions with the `translate` property, so these `transform` keyframes compose with it. */
 @keyframes dialog-in {
   from {

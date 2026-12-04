@@ -56,7 +56,7 @@ export function ActivityLog({ slug }: { slug: string }) {
         </ol>
       ) : null}
       {log.hasNextPage ? (
-        <Button variant="outline" className="justify-self-start" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
+        <Button variant="outline" className="justify-self-start" loading={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
           {t('settings.activity.loadMore')}
         </Button>
       ) : null}

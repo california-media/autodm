@@ -66,7 +66,7 @@ export function PracticeComposer({ slug, accountId, posts, onSent }: { slug: str
         >
           <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={2200} />
         </FormField>
-        <Button type="submit" disabled={send.isPending || !postId || !text.trim()}>
+        <Button type="submit" loading={send.isPending} disabled={!postId || !text.trim()}>
           {t('accountDetail.practice.send')}
         </Button>
         {sent ? (

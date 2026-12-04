@@ -60,12 +60,12 @@ function Row({ slug, item, canManage, onDelete }: { slug: string; item: Automati
       {canManage ? (
         <div className="relative z-10 flex items-center gap-1">
           {item.status === 'active' ? (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => act.mutate({ id: item.id, action: 'pause' })}>
+            <Button variant="ghost" size="sm" loading={busy && act.variables?.id === item.id && act.variables.action === 'pause'} disabled={busy} onClick={() => act.mutate({ id: item.id, action: 'pause' })}>
               <Pause aria-hidden />
               {t('automations.actions.pause')}
             </Button>
           ) : item.status === 'paused' ? (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => act.mutate({ id: item.id, action: 'resume' })}>
+            <Button variant="ghost" size="sm" loading={busy && act.variables?.id === item.id && act.variables.action === 'resume'} disabled={busy} onClick={() => act.mutate({ id: item.id, action: 'resume' })}>
               <Play aria-hidden />
               {t('automations.actions.resume')}
             </Button>
@@ -137,6 +137,7 @@ export function AutomationList({ slug, canManage }: { slug: string; canManage: b
             </DialogClose>
             <Button
               variant="destructive"
+              loading={act.isPending && act.variables?.action === 'delete'}
               disabled={act.isPending}
               onClick={() => {
                 if (deleting) act.mutate({ id: deleting.id, action: 'delete' }, { onSuccess: () => setDeleting(null) })

@@ -10,6 +10,7 @@ export function VerifyEmailPanel({ email, devInbox }: { email: string | undefine
   const { t } = useTranslation()
   const [cooldown, setCooldown] = useState(COOLDOWN)
   const [resent, setResent] = useState(false)
+  const [sending, setSending] = useState(false)
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -19,7 +20,12 @@ export function VerifyEmailPanel({ email, devInbox }: { email: string | undefine
 
   const resend = async () => {
     if (!email) return
-    await authClient.sendVerificationEmail({ email, callbackURL: `${window.location.origin}/welcome` })
+    setSending(true)
+    try {
+      await authClient.sendVerificationEmail({ email, callbackURL: `${window.location.origin}/welcome` })
+    } finally {
+      setSending(false)
+    }
     setResent(true)
     setCooldown(COOLDOWN)
   }
@@ -34,7 +40,7 @@ export function VerifyEmailPanel({ email, devInbox }: { email: string | undefine
       </p>
       {email ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" disabled={cooldown > 0} onClick={() => void resend()}>
+          <Button variant="outline" loading={sending} disabled={cooldown > 0} onClick={() => void resend()}>
             {cooldown > 0 ? t('auth.verify.resendIn', { seconds: cooldown }) : t('auth.verify.resend')}
           </Button>
           {resent ? <span className="text-sm text-muted-foreground">{t('auth.verify.resent')}</span> : null}

@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '../../components/ui/avatar.tsx'
+import { Spinner } from '../../components/ui/loading.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,10 +34,16 @@ export function UserMenu() {
   const { preference, setPreference } = useTheme()
   const user = session.data?.user
 
+  const [signingOut, setSigningOut] = useState(false)
   const signOut = async () => {
-    await authClient.signOut()
-    resetClientState(queryClient)
-    await router.navigate({ to: '/sign-in' })
+    setSigningOut(true)
+    try {
+      await authClient.signOut()
+      resetClientState(queryClient)
+      await router.navigate({ to: '/sign-in' })
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -61,8 +69,16 @@ export function UserMenu() {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void signOut()}>
-          <LogOut aria-hidden />
+        {/* Stay open while signing out so the spinner shows that it's working. */}
+        <DropdownMenuItem
+          disabled={signingOut}
+          aria-busy={signingOut || undefined}
+          onSelect={(e) => {
+            e.preventDefault()
+            void signOut()
+          }}
+        >
+          {signingOut ? <Spinner /> : <LogOut aria-hidden />}
           {t('shell.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>

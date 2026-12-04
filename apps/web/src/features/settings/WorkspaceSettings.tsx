@@ -70,7 +70,7 @@ export function WorkspaceSettings({ workspace }: { workspace: Workspace }) {
       </FormField>
       {editable ? (
         <div className="flex items-center gap-4">
-          <Button type="submit" disabled={!dirty || save.isPending}>
+          <Button type="submit" loading={save.isPending} disabled={!dirty}>
             {save.isPending ? t('common.saving') : t('common.save')}
           </Button>
           {saved && !dirty ? (
