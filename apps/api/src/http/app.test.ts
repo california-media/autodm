@@ -77,6 +77,21 @@ describe('CORS', () => {
     const evil = await app.request('/v1/health', { headers: { Origin: 'https://evil.test' } })
     expect(evil.headers.get('access-control-allow-origin')).toBeNull()
   })
+
+  // The website is on another subdomain in production, so the browser asks first for every method;
+  // one missing here fails only in production ("Could not reach AutoDM" on Save draft used PUT).
+  it('lets the app origin use every method the /v1 routes accept', async () => {
+    const { app } = makeApp()
+    const used = new Set(app.routes.filter((r) => r.path.startsWith('/v1/') && r.method !== 'ALL').map((r) => r.method))
+    expect(used.has('PUT')).toBe(true)
+    for (const method of used) {
+      const pre = await app.request('/v1/health', {
+        method: 'OPTIONS',
+        headers: { Origin: APP_ORIGIN, 'Access-Control-Request-Method': method },
+      })
+      expect(pre.headers.get('access-control-allow-methods')?.split(','), method).toContain(method)
+    }
+  })
 })
 
 describe('mutating requests', () => {

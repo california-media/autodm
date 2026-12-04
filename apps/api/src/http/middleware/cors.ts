@@ -5,7 +5,7 @@ export const appCors = (appOrigin: string) =>
   cors({
     origin: (origin) => (origin === appOrigin ? origin : null),
     credentials: true,
-    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['content-type'],
     exposeHeaders: ['x-request-id'],
     maxAge: 600,
