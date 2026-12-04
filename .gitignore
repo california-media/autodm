@@ -19,3 +19,4 @@ test-results
 !.vscode/extensions.json
 .idea
 .tanstack
+.worktrees/
