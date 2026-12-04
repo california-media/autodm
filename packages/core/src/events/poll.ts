@@ -7,6 +7,7 @@ import type { Logger } from '../log.ts'
 import { getProvider } from '../providers/registry.ts'
 import type { SocialProvider } from '../providers/types.ts'
 import type { JobQueue } from '../queue/types.ts'
+import { ProviderError } from '../errors.ts'
 import { decryptSecret } from '../security/crypto.ts'
 import type { Keyring } from '../security/crypto.ts'
 import { storeEvents } from './ingest.ts'
@@ -16,6 +17,30 @@ const LOOKBACK_MS = 24 * 3_600_000
 /** Each check re-reads a little before the last one, so a comment can't slip between two checks. */
 const OVERLAP_MS = 2 * 60_000
 const MEDIA_PER_CHECK = 10
+/** Comments arrive as notifications; the comment check is a safety net, so each account is read this often. */
+const COMMENT_CHECK_EVERY_MS = 15 * 60_000
+/** After Meta says the app is at (or near) its hourly request limit, background checks wait this long. */
+const BACKOFF_MS = 20 * 60_000
+
+type BackoffDoc = { _id: string; until: Date; reason: string }
+
+/**
+ * Meta's request allowance is per app and shared with everything else using it (VOYCELL's other
+ * features), so background checks stop for a while as soon as Meta says it's at the limit. Sends
+ * are never paused by this.
+ */
+async function checksPaused(deps: PollDeps, provider: string, now: Date): Promise<boolean> {
+  const doc = await deps.data.system<BackoffDoc>('provider_backoff').findOne({ _id: provider })
+  return Boolean(doc && doc.until > now)
+}
+
+async function pauseChecksIfLimited(deps: PollDeps, provider: string, err: unknown, now: Date): Promise<boolean> {
+  if (!(err instanceof ProviderError) || err.providerCode !== 'rate_limited') return false
+  const until = new Date(now.getTime() + BACKOFF_MS)
+  await deps.data.system<BackoffDoc>('provider_backoff').updateOne({ _id: provider }, { $set: { until, reason: err.message } }, { upsert: true })
+  deps.logger.warn({ provider, until: until.toISOString() }, 'Meta request limit reached: background checks paused')
+  return true
+}
 
 export interface PollDeps {
   data: DataAccess
@@ -47,6 +72,8 @@ export async function pollComments(deps: PollDeps, now = new Date()): Promise<{ 
     const accounts = scope.collection<SocialAccountDoc>('social_accounts')
     const account = await accounts.findOne({ _id: ref._id })
     if (!account) continue
+    if (account.lastCommentPollAt && now.getTime() - account.lastCommentPollAt.getTime() < COMMENT_CHECK_EVERY_MS) continue
+    if (await checksPaused(deps, account.provider, now)) continue
     const provider = providerFor(account.provider)
     if (!provider.listRecentComments) continue
     const since = new Date(
@@ -63,10 +90,22 @@ export async function pollComments(deps: PollDeps, now = new Date()): Promise<{ 
       result.comments += accepted
       if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'comment check found new comments')
     } catch (err) {
-      deps.logger.warn({ err, accountId: account._id.toHexString() }, 'comment check failed; will try again')
+      if (!(await pauseChecksIfLimited(deps, account.provider, err, now))) {
+        deps.logger.warn({ err, accountId: account._id.toHexString() }, 'comment check failed; will try again')
+      }
     }
   }
   return result
+}
+
+/**
+ * How often the minute check reads someone who waits for a tap: most taps come within minutes, and each
+ * read costs Meta time from the app's shared hourly allowance.
+ */
+function tapCheckEveryMs(waitingMs: number): number {
+  if (waitingMs < 15 * 60_000) return 60_000
+  if (waitingMs < 2 * 3_600_000) return 10 * 60_000
+  return 60 * 60_000
 }
 
 /** A reply counts as a tap only within 24 h of the button (engine rule), so older waits aren't read. */
@@ -89,20 +128,24 @@ export async function pollTaps(deps: PollDeps, now = new Date()): Promise<{ peop
     .sort({ updatedAt: -1 })
     .toArray()
 
-  // One read per person: their earliest wait decides how far back to look.
-  const people = new Map<string, { orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; since: Date }>()
+  // One read per person: their earliest wait decides how far back to look, their latest how often.
+  const people = new Map<string, { orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; since: Date; latest: Date }>()
   for (const run of waiting) {
     if (!run.accountId || !run.contactId) continue
     const key = `${run.accountId.toHexString()}:${run.contactId.toHexString()}`
     const since = new Date(run.updatedAt.getTime() - TAP_SLACK_MS)
     const seen = people.get(key)
-    if (seen) seen.since = since < seen.since ? since : seen.since
-    else if (people.size < PEOPLE_PER_CHECK) people.set(key, { orgId: run.orgId, accountId: run.accountId, contactId: run.contactId, since })
+    if (seen) {
+      seen.since = since < seen.since ? since : seen.since
+      seen.latest = run.updatedAt > seen.latest ? run.updatedAt : seen.latest
+    } else if (people.size < PEOPLE_PER_CHECK) {
+      people.set(key, { orgId: run.orgId, accountId: run.accountId, contactId: run.contactId, since, latest: run.updatedAt })
+    }
   }
 
   const result = { people: 0, taps: 0 }
   for (const person of people.values()) {
-    const taps = await checkPersonForTaps(deps, person)
+    const taps = await checkPersonForTaps(deps, person, now, tapCheckEveryMs(now.getTime() - person.latest.getTime()))
     if (taps === null) continue
     result.people++
     result.taps += taps
@@ -117,6 +160,8 @@ export async function pollTaps(deps: PollDeps, now = new Date()): Promise<{ peop
 async function checkPersonForTaps(
   deps: PollDeps,
   person: { orgId: ObjectId; accountId: ObjectId; contactId: ObjectId; since: Date },
+  now: Date,
+  minGapMs = 0,
 ): Promise<number | null> {
   const providerFor = deps.providerFor ?? ((id) => getProvider(deps.env, id))
   const scope = deps.data.forOrg(person.orgId)
@@ -126,6 +171,9 @@ async function checkPersonForTaps(
   if (!provider.listMessagesFrom) return null
   const contact = await scope.collection<ContactDoc>('contacts').findOne({ _id: person.contactId })
   if (!contact) return null
+  // A little slack so a check that ran a few seconds late in the last round still counts.
+  if (minGapMs > 0 && contact.lastTapCheckAt && now.getTime() - contact.lastTapCheckAt.getTime() < minGapMs - 5_000) return null
+  if (await checksPaused(deps, account.provider, now)) return null
   const who = { providerUserId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}) }
   try {
     const found = await provider.listMessagesFrom(
@@ -137,26 +185,29 @@ async function checkPersonForTaps(
         ...(contact.conversationId ? { threadId: contact.conversationId } : {}),
       },
     )
-    if (found.threadId && found.threadId !== contact.conversationId) {
-      await scope.collection<ContactDoc>('contacts').updateOne({ _id: contact._id }, { $set: { conversationId: found.threadId } })
-    }
+    await scope
+      .collection<ContactDoc>('contacts')
+      .updateOne({ _id: contact._id }, { $set: { lastTapCheckAt: now, ...(found.threadId ? { conversationId: found.threadId } : {}) } })
     // Found in this person's thread, so it's theirs, whatever id the conversation shows for them.
     const events = found.events.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
     const { accepted } = await storeEvents(deps, provider.id, events)
     if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'tap check found taps Meta did not send')
     return accepted
   } catch (err) {
-    deps.logger.warn({ err, accountId: account._id.toHexString() }, 'tap check failed; will try again')
+    if (!(await pauseChecksIfLimited(deps, account.provider, err, now))) {
+      deps.logger.warn({ err, accountId: account._id.toHexString() }, 'tap check failed; will try again')
+    }
     return 0
   }
 }
 
 export const TAP_CHECK_JOB = 'taps.check'
 /**
- * Seconds between quick checks once a button goes out (about two minutes in all): every 2 s while people
- * usually tap, then less often. The reply follows in a few seconds instead of waiting for the minute check.
+ * Seconds between quick checks once a button goes out: nine reads over about 100 s, closest together
+ * while people usually tap. Each read takes Meta 1–3 s of the app's shared hourly allowance, which 2 s
+ * checks used up on 2026-12-04, so keep this short list short.
  */
-export const QUICK_TAP_CHECKS = [...Array<number>(20).fill(2), 3, 3, 3, 3, 3, 5, 5, 5, 5, 10, 10, 15, 15]
+export const QUICK_TAP_CHECKS = [3, 4, 5, 6, 8, 10, 15, 20, 30]
 
 export interface TapCheckPayload {
   orgId: string
@@ -181,9 +232,13 @@ export async function quickTapCheck(deps: PollDeps, payload: TapCheckPayload): P
     .findOne({ _id: new ObjectId(payload.runId) }, { projection: { status: 1, updatedAt: 1, accountId: 1, contactId: 1 } })
   // Tapped, finished, or waiting on a newer button (which has its own checks): nothing more to do here.
   if (!run || run.status !== 'waiting' || run.updatedAt.getTime() !== new Date(payload.waitingSince).getTime()) return
+  const now = new Date()
+  const account = await deps.data.forOrg(orgId).collection<SocialAccountDoc>('social_accounts').findOne({ _id: run.accountId }, { projection: { provider: 1 } })
+  // Meta's allowance is used up: stop here; the minute check picks the tap up once checks resume.
+  if (!account || (await checksPaused(deps, account.provider, now))) return
   // Schedule the next check first, so a slow read (1–3 s on Instagram) doesn't stretch the gaps. A check
   // that finds the run tapped stops the chain; overlapping reads of the same tap are deduplicated.
   const next = QUICK_TAP_CHECKS[payload.check + 1]
   if (next !== undefined) await deps.queue.enqueue({ type: TAP_CHECK_JOB, payload: { ...payload, check: payload.check + 1 } }, { delaySec: next })
-  await checkPersonForTaps(deps, { orgId, accountId: run.accountId, contactId: run.contactId, since: new Date(run.updatedAt.getTime() - TAP_SLACK_MS) })
+  await checkPersonForTaps(deps, { orgId, accountId: run.accountId, contactId: run.contactId, since: new Date(run.updatedAt.getTime() - TAP_SLACK_MS) }, now)
 }

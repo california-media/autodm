@@ -25,6 +25,8 @@ export type ContactDoc = TenantDoc & {
   username: string | null
   /** The platform's conversation with this person, remembered by the tap check (finding it is slow). */
   conversationId?: string
+  /** When the tap check last read that conversation. */
+  lastTapCheckAt?: Date
   stage: 'new' | 'interested' | 'qualified' | 'converted' | 'lost'
   tags: string[]
   source: { postId: string | null; commentId: string | null }

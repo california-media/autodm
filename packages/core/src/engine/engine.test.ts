@@ -204,7 +204,7 @@ describe('automation engine', () => {
       expect((await runs())[0]?.status).toBe('completed')
     })
 
-    it('checks the conversation for the tap 2 seconds after the button, where the platform keeps taps there (live tap check)', async () => {
+    it('checks the conversation for the tap 3 seconds after the button, where the platform keeps taps there (live tap check)', async () => {
       providerOverride = { ...createMockProvider(env), listMessagesFrom: async () => ({ events: [], threadId: null }) } as SocialProvider
       await automation(gate())
       await comment('jane_quick', 'PRICE')
@@ -214,7 +214,7 @@ describe('automation engine', () => {
         {
           type: 'taps.check',
           payload: { orgId: orgId.toHexString(), runId: run?._id.toHexString(), waitingSince: run?.updatedAt.toISOString(), check: 0 },
-          delaySec: 2,
+          delaySec: 3,
         },
       ])
     })

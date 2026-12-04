@@ -18,6 +18,8 @@ export const SYSTEM_COLLECTIONS = [
   'webhook_events',
   // Fixed-window send counters, keyed by account (spec §6.5); expire by TTL.
   'rate_limits',
+  // Per platform: background checks paused until this time (the app's request allowance is shared).
+  'provider_backoff',
 ] as const
 
 export type SystemCollectionName = (typeof SYSTEM_COLLECTIONS)[number]

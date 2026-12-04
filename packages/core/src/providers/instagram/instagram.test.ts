@@ -468,3 +468,25 @@ describe('messages from one person (tap check without message notifications)', (
     expect(await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since })).toEqual({ events: [], threadId: null })
   })
 })
+
+// Every Meta answer says how much of the app's hourly allowance is used (X-App-Usage). The allowance is
+// shared with VOYCELL's other features, so background reads stop well before it runs out.
+describe("Meta's usage meter", () => {
+  const answering = (usage: Record<string, number>) =>
+    (async () =>
+      new Response(JSON.stringify({ recipient_id: 'u', message_id: 'm1' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'x-app-usage': JSON.stringify(usage) },
+      })) as typeof fetch
+
+  it('refuses background reads while the app is near its hourly limit, and allows them once it drops', async () => {
+    const busy = createInstagramProvider(env, answering({ call_count: 10, total_cputime: 5, total_time: 82 }))
+    await busy.sendDirectMessage(ctx, 'u', { text: 'Hi' })
+    await expect(busy.listMessagesFrom!(ctx, { userId: 'u', since: new Date(0), threadId: 'T' })).rejects.toMatchObject({ providerCode: 'rate_limited' })
+    await expect(busy.listRecentComments!(ctx, { since: new Date(0), mediaLimit: 1 })).rejects.toMatchObject({ providerCode: 'rate_limited' })
+
+    const calm = createInstagramProvider(env, answering({ call_count: 10, total_cputime: 5, total_time: 20 }))
+    await calm.sendDirectMessage(ctx, 'u', { text: 'Hi' })
+    await expect(calm.listMessagesFrom!(ctx, { userId: 'u', since: new Date(0), threadId: 'T' })).resolves.toMatchObject({ threadId: 'T' })
+  })
+})

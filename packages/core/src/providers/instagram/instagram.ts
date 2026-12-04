@@ -5,7 +5,7 @@ import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
 import { verifyHubSignature } from '../signature.ts'
 import type { NormalizedEvent } from '../events.ts'
 import type { ConnectedIdentity, OutboundMessage, ProviderContext, ProviderPost, SocialProvider } from '../types.ts'
-import { graphRequest, withQuery } from './graph.ts'
+import { graphRequest, recentAppUsagePct, withQuery } from './graph.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
 
 /**
@@ -124,6 +124,18 @@ function cardRefused(err: unknown): boolean {
  * - every call goes to graph.facebook.com, addressed by the Instagram account id.
  * Implemented against Meta's documentation; live behaviour is verified during the first real test.
  */
+/**
+ * Background reads (comment and tap checks) stop at this share of the app's hourly Meta allowance, which
+ * VOYCELL's other features share; sends keep the rest. Meta refuses everything at 100%.
+ */
+const BACKGROUND_USAGE_CEILING = 70
+
+function assertRoomForBackgroundReads(): void {
+  if (recentAppUsagePct() >= BACKGROUND_USAGE_CEILING) {
+    throw new ProviderError('The Meta app is near its hourly request limit; background checks wait', 'rate_limited', true)
+  }
+}
+
 export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fetch = fetch): SocialProvider {
   const appId = env.META_APP_ID ?? ''
   const appSecret = env.META_APP_SECRET ?? ''
@@ -293,6 +305,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     },
 
     listRecentComments: async (ctx, { since, mediaLimit }) => {
+      assertRoomForBackgroundReads()
       const media = await graphRequest<{ data?: { id: string }[] }>(
         fetchImpl,
         withQuery(`${graph}/${account(ctx)}/media`, { fields: 'id', limit: mediaLimit, ...auth(ctx.accessToken) }),
@@ -326,6 +339,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     // Conversation reads are slow (loading every thread's messages took ~10 s; one thread ~1.6 s), and
     // `user_id` is ignored here, so find the thread from participants once and then read only it.
     listMessagesFrom: async (ctx, { userId, username, since, threadId }) => {
+      assertRoomForBackgroundReads()
       const readThread = (id: string) =>
         graphRequest<{ data?: ThreadMessage[] }>(
           fetchImpl,

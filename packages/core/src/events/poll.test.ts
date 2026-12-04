@@ -11,6 +11,7 @@ import type { SocialProvider } from '../providers/types.ts'
 import type { QueueJob } from '../queue/types.ts'
 import { encryptSecret, parseKeyring } from '../security/crypto.ts'
 import { getTestDb } from '../testing/mongo.ts'
+import { ProviderError } from '../errors.ts'
 import { QUICK_TAP_CHECKS, TAP_CHECK_JOB, pollComments, pollTaps, quickTapCheck } from './poll.ts'
 
 const env = loadEnv({
@@ -79,7 +80,10 @@ describe('comment check (polling fallback for missing webhooks)', () => {
     const firstCall = listRecentComments.mock.calls[0] as unknown as [unknown, { since: Date }]
     expect(firstCall[1].since).toEqual(new Date('2026-11-30T07:00:00Z'))
 
-    await pollComments(deps, new Date(NOW.getTime() + 30_000))
+    // Comments arrive as notifications; the check is a safety net, so each account is read every 15 minutes.
+    await pollComments(deps, new Date(NOW.getTime() + 60_000))
+    expect(listRecentComments).toHaveBeenCalledTimes(1)
+    await pollComments(deps, new Date(NOW.getTime() + 15 * 60_000))
     expect(await db.collection('webhook_events').countDocuments({ accountProviderId: a.providerAccountId })).toBe(1)
     expect(jobs.filter((j) => j.type === 'event.process')).toHaveLength(1)
     // Next time it starts a little before the last look, so nothing slips between checks.
@@ -134,7 +138,7 @@ describe('tap check (Meta keeps taps in the conversation but may send no notific
     const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
     const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
     await pollTaps(deps, NOW)
-    await pollTaps(deps, NOW)
+    await pollTaps(deps, new Date(NOW.getTime() + 60_000))
     const calls = listMessagesFrom.mock.calls.map((c) => (c as unknown as [unknown, { userId: string; threadId?: string }])[1]).filter((o) => o.userId === w.providerUserId)
     expect(calls[0]?.threadId).toBeUndefined()
     expect(calls[1]?.threadId).toBe(`T-${w.orgId.toHexString()}`)
@@ -226,8 +230,6 @@ describe('quick tap check (every few seconds just after the button)', () => {
     const total = QUICK_TAP_CHECKS.reduce((a, b) => a + b, 0)
     expect(total).toBeGreaterThanOrEqual(100)
     expect(total).toBeLessThanOrEqual(150)
-    // Every 2 seconds while people usually tap.
-    expect(QUICK_TAP_CHECKS.slice(0, 15).every((d) => d === 2)).toBe(true)
   })
 
   it('feeds a tap it finds into the pipeline like the minute check does', async () => {
@@ -240,5 +242,67 @@ describe('quick tap check (every few seconds just after the button)', () => {
     await quickTapCheck({ data, env, keyring, logger, queue: timedQueue, providerFor: () => provider }, w.payload)
     const stored = await db.collection('webhook_events').findOne({ dedupeKey: `postback:quick-mid-${w.orgId.toHexString()}` })
     expect(stored?.event.actor.providerUserId).toBe(w.providerUserId)
+  })
+})
+
+// Meta caps how much the whole app may ask per hour (shared with VOYCELL's other features). On
+// 2026-12-04 the checks used it up ("(#4) Application request limit reached") and sends were refused.
+describe('Meta request limit (checks must never use up the app allowance)', () => {
+  beforeEach(async () => {
+    await db.collection('provider_backoff').deleteMany({})
+  })
+
+  it('stops every background check for 20 minutes once Meta says the app is at its limit', async () => {
+    const w = await (async () => {
+      const a = await seed({ automation: true })
+      const scope = data.forOrg(a.orgId)
+      const contactId = await scope.collection('contacts').insertOne({ accountId: a.accountId, providerUserId: `lim-${a.orgId.toHexString()}`, username: 'w' } as never)
+      await scope.collection('automation_runs').insertOne({ automationId: new ObjectId(), version: 1, accountId: a.accountId, contactId, status: 'waiting', cursor: 'wait_tap', createdAt: NOW, updatedAt: new Date(NOW.getTime() - 30_000) } as never)
+      return a
+    })()
+    const listMessagesFrom = vi.fn(async () => {
+      throw new ProviderError('(#4) Application request limit reached', 'rate_limited', true)
+    })
+    const listRecentComments = vi.fn(async () => [])
+    const provider = { ...createMockProvider(env), listMessagesFrom, listRecentComments } as SocialProvider
+    const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
+    await pollTaps(deps, NOW)
+    const triedOnce = listMessagesFrom.mock.calls.length
+    expect(triedOnce).toBeGreaterThan(0)
+
+    const later = new Date(NOW.getTime() + 19 * 60_000)
+    await pollTaps(deps, later)
+    await pollComments(deps, later)
+    expect(listMessagesFrom).toHaveBeenCalledTimes(triedOnce)
+    expect(listRecentComments).not.toHaveBeenCalled()
+    // Quick checks stop too.
+    await quickTapCheck(deps, { orgId: w.orgId.toHexString(), runId: new ObjectId().toHexString(), waitingSince: NOW.toISOString(), check: 0 })
+    expect(listMessagesFrom).toHaveBeenCalledTimes(triedOnce)
+
+    await pollTaps(deps, new Date(NOW.getTime() + 21 * 60_000))
+    expect(listMessagesFrom.mock.calls.length).toBeGreaterThan(triedOnce)
+  })
+
+  it('reads a waiting person less and less often the longer they wait', async () => {
+    const a = await seed({ automation: true })
+    const scope = data.forOrg(a.orgId)
+    const providerUserId = `decay-${a.orgId.toHexString()}`
+    const contactId = await scope.collection('contacts').insertOne({ accountId: a.accountId, providerUserId, username: 'w' } as never)
+    await scope.collection('automation_runs').insertOne({ automationId: new ObjectId(), version: 1, accountId: a.accountId, contactId, status: 'waiting', cursor: 'wait_tap', createdAt: NOW, updatedAt: new Date(NOW.getTime() - 30 * 60_000) } as never)
+    const listMessagesFrom = vi.fn(async () => ({ events: [], threadId: null }))
+    const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
+    const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
+    const readsFor = () => listMessagesFrom.mock.calls.filter((c) => (c as unknown as [unknown, { userId: string }])[1].userId === providerUserId).length
+
+    // Waiting 30 minutes: read every 10 minutes.
+    await pollTaps(deps, NOW)
+    await pollTaps(deps, new Date(NOW.getTime() + 5 * 60_000))
+    expect(readsFor()).toBe(1)
+    await pollTaps(deps, new Date(NOW.getTime() + 10 * 60_000))
+    expect(readsFor()).toBe(2)
+  })
+
+  it('makes about ten quick reads after a button, not dozens', () => {
+    expect(QUICK_TAP_CHECKS.length).toBeLessThanOrEqual(10)
   })
 })
