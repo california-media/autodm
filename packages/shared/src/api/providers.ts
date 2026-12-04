@@ -11,6 +11,8 @@ export const providerCatalogSchema = z.object({
       name: z.string(),
       available: z.boolean(),
       reason: z.string().nullable(),
+      /** Instagram: the ways to log in, the default first. Listed only when there's more than one. */
+      logins: z.array(z.enum(['unified', 'instagram'])).optional(),
     }),
   ),
 })

@@ -363,6 +363,9 @@
       "title": "Connect Instagram",
       "body": "Connect the account whose comments AutoDM should reply to. You stay in control: nothing is sent until you turn an automation on.",
       "connect": "Connect",
+      "withInstagram": "Connect with Instagram",
+      "withFacebook": "Connect with Facebook",
+      "instagramHint": "Connect with Instagram: no Facebook Page needed.",
       "skip": "Skip for now",
       "unavailable": "Not available yet",
       "loadError": "Couldn't load the list of platforms. You can connect an account later from Connected accounts."

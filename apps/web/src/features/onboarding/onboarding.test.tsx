@@ -91,6 +91,37 @@ describe('ConnectStep test link (option C)', () => {
   })
 })
 
+describe('two ways to connect Instagram', () => {
+  const both = [{ id: 'instagram' as const, name: 'Instagram', available: true, reason: null, logins: ['unified' as const, 'instagram' as const] }]
+  const respond = () =>
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ url: 'https://example.test/login?state=S' }), { status: 200, headers: { 'content-type': 'application/json' } }))
+
+  it('offers Instagram login (no Facebook Page) first, then Facebook login', async () => {
+    renderWithI18n(<ConnectStep slug="maya" providers={both} onSkip={vi.fn()} />)
+    const buttons = screen.getAllByRole('button', { name: /Connect with/ })
+    expect(buttons.map((b) => b.textContent)).toEqual([en.onboarding.connect.withInstagram, en.onboarding.connect.withFacebook])
+    expect(screen.getByText(en.onboarding.connect.instagramHint)).toBeVisible()
+  })
+
+  it('sends the login the person chose', async () => {
+    respond()
+    const user = userEvent.setup()
+    renderWithI18n(<ConnectStep slug="maya" providers={both} onSkip={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: en.onboarding.connect.withInstagram }))
+    await waitFor(() => expect(nav.goTo).toHaveBeenCalled())
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ provider: 'instagram', via: 'instagram' }))
+  })
+
+  it('can still connect with Facebook', async () => {
+    respond()
+    const user = userEvent.setup()
+    renderWithI18n(<ConnectStep slug="maya" providers={both} onSkip={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: en.onboarding.connect.withFacebook }))
+    await waitFor(() => expect(nav.goTo).toHaveBeenCalled())
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ provider: 'instagram', via: 'unified' }))
+  })
+})
+
 describe('MockConsent', () => {
   const redirectUri = 'https://api.test/v1/oauth/mock/callback'
 

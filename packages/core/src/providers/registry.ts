@@ -40,9 +40,12 @@ export function providerCatalog(env: ProviderEnv): ProviderCatalog {
   const mock: Catalog = env.ENABLE_MOCK_PROVIDER
     ? [{ id: 'mock', name: 'Test Instagram (practice account)', available: true, reason: null }]
     : []
+  // Both logins set up: people choose (Instagram Login needs no Facebook Page). The default comes first.
+  const ready = (['unified', 'instagram'] as const).filter((l) => (l === 'instagram' ? instagramLoginReady(env) : unifiedLoginReady(env)))
+  const logins = ready.length > 1 ? [env.INSTAGRAM_LOGIN, ...ready.filter((l) => l !== env.INSTAGRAM_LOGIN)] : null
   const instagram: Catalog = [
     instagramReady(env)
-      ? { id: 'instagram', name: 'Instagram', available: true, reason: null }
+      ? { id: 'instagram', name: 'Instagram', available: true, reason: null, ...(logins ? { logins } : {}) }
       : { id: 'instagram', name: 'Instagram', available: false, reason: 'Available soon' },
   ]
   return { providers: [...mock, ...instagram, ...PLANNED] }

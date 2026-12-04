@@ -85,3 +85,14 @@ describe('Instagram in the catalog', () => {
     expect(getProvider(both, 'instagram').id).toBe('instagram')
   })
 })
+
+describe('two ways to connect Instagram', () => {
+  it('lists both logins when both are set up, the default first, and none when only one is', () => {
+    const logins = (env: ReturnType<typeof loadEnv>) => providerCatalog(env).providers.find((p) => p.id === 'instagram')?.logins
+    expect(logins(both)).toEqual(['unified', 'instagram'])
+    expect(logins(loadEnv({ ...base, ...unified, ...instagram, INSTAGRAM_LOGIN: 'instagram' }))).toEqual(['instagram', 'unified'])
+    // Today's live setup: one login, one Connect button, unchanged.
+    expect(logins(loadEnv({ ...base, ...unified }))).toBeUndefined()
+  })
+})
+
