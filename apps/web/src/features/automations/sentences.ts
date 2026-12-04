@@ -10,6 +10,7 @@ const REASONS = new Set([
   'workspace_inactive',
   'too_many_steps',
   'gave_up',
+  'meta_limit',
   'expired',
   'automation_deleted',
   'account_disconnected',

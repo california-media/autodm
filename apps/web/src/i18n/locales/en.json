@@ -666,6 +666,7 @@
         "too_many_steps": "it went around too many times",
         "other": "Instagram refused it ({{code}})",
         "gave_up": "Instagram kept failing, so AutoDM gave up",
+        "meta_limit": "Meta's hourly request limit was reached, so nothing could be sent. Use Send again in about an hour",
         "expired": "they didn't tap within 7 days",
         "automation_deleted": "the automation was deleted",
         "account_disconnected": "the account was disconnected",

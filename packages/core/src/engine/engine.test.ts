@@ -368,6 +368,22 @@ describe('automation engine', () => {
       expect((await runs())[0]).toMatchObject({ status: 'failed', error: 'gave_up' })
     })
 
+    it("says Meta's request limit stopped the run when that's why the queue gave up (live 2026-12-04)", async () => {
+      await automation()
+      providerOverride = {
+        ...createMockProvider(env),
+        sendPublicCommentReply: async () => Promise.reject(new ProviderError('(#4) Application request limit reached', 'rate_limited', true)),
+      }
+      const hook = buildPracticeCommentWebhook(env, account, { username: 'limited', text: 'PRICE', postId: 'mock_post_1' })
+      await ingestWebhook({ data, queue, logger }, createMockProvider(env), hook)
+      const eventJob = queued.shift()
+      const result = await processEvent({ data, logger }, (eventJob?.payload as { eventId: string }).eventId)
+      await handleProcessedEvent(deps(), result)
+      const runId = (await runs())[0]?._id ?? new ObjectId()
+      await expect(runStepJob(deps(), orgId, runId, { finalAttempt: true })).rejects.toBeInstanceOf(ProviderError)
+      expect((await runs())[0]).toMatchObject({ status: 'failed', error: 'meta_limit' })
+    })
+
     it('lets the same person try again after a run that sent nothing (final review M4)', async () => {
       currentEnv = billingEnv
       await automation()

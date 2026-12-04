@@ -362,7 +362,9 @@ export async function runStepJob(deps: EngineDeps, orgId: ObjectId, runId: Objec
       const run = await runsOf(scope).findOne({ _id: runId }, { projection: { automationId: 1, log: 1 } })
       const now = deps.now?.() ?? new Date()
       if (run) {
-        await finish(scope, run, 'failed', 'gave_up', {
+        // Meta's app-wide request limit (shared allowance) is worth naming: "Send again" works once it clears.
+        const reason = err instanceof ProviderError && err.providerCode === 'rate_limited' ? 'meta_limit' : 'gave_up'
+        await finish(scope, run, 'failed', reason, {
           sentSomething: run.log.some((l) => l.status === 'sent'),
           extraFilter: { $or: [{ lockedUntil: null }, { lockedUntil: { $exists: false } }, { lockedUntil: { $lt: now } }] },
         })

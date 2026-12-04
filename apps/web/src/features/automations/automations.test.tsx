@@ -223,6 +223,15 @@ describe('RunLog', () => {
     expect(await screen.findByText(`Couldn't send: ${en.automations.runs.reasons.not_approved}`)).toBeVisible()
   })
 
+  it("says a run stopped because Meta's hourly request limit was reached (live 2026-12-04)", async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ runs: [{ id: 'r4', status: 'failed', error: 'meta_limit', contact: { username: 'x' }, comment: { text: 'Hi' }, createdAt: '2026-12-04T12:38:00.000Z', canRetry: true, log: [] }] }),
+    )
+    await renderWithRouter(<RunLog slug="maya" automationId="auto1" />)
+    expect(await screen.findByText(`Stopped: ${en.automations.runs.reasons.meta_limit}`)).toBeVisible()
+    expect(en.automations.runs.reasons.meta_limit).toMatch(/Meta/)
+  })
+
   describe('sending a failed run again (live test 2026-11-30)', () => {
     const failed = {
       runs: [
