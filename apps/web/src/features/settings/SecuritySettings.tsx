@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button.tsx'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog.tsx'
 import { FormField } from '../../components/ui/form-field.tsx'
 import { Input } from '../../components/ui/input.tsx'
+import { PasswordInput } from '../../components/ui/password-input.tsx'
 import { authClient } from '../../lib/auth-client.ts'
 import { sessionQuery } from '../../lib/session.ts'
 import { authErrorMessage } from '../auth/errors.ts'
@@ -55,10 +56,10 @@ function ChangePassword() {
     <Section title={t('settings.security.password.title')} body={t('settings.security.password.body')}>
       <form onSubmit={(e) => void submit(e)} noValidate className="grid max-w-md gap-4">
         <FormField label={t('settings.security.password.current')}>
-          <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordInput autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         </FormField>
         <FormField label={t('settings.security.password.new')} hint={t('auth.hints.password')}>
-          <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         </FormField>
         <FormError message={error} />
         <div className="flex items-center gap-4">
@@ -153,7 +154,7 @@ export function TwoFactorSettings({ enabled, onChanged }: { enabled: boolean; on
           {step?.kind === 'password' ? (
             <form onSubmit={(e) => void confirmPassword(e)} className="grid gap-4">
               <FormField label={t('settings.security.twoFactor.password')}>
-                <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+                <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
               </FormField>
               <FormError message={error} />
               <Button type="submit" disabled={busy || !password}>

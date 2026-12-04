@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/button.tsx'
 import { FormField } from '../../components/ui/form-field.tsx'
 import { Input } from '../../components/ui/input.tsx'
+import { PasswordInput } from '../../components/ui/password-input.tsx'
 import { authClient } from '../../lib/auth-client.ts'
 import { authErrorMessage } from './errors.ts'
 import type { AuthError } from './errors.ts'
@@ -63,7 +64,7 @@ export function SignInForm({
         error={errors.password?.message}
         labelAside={forgotLink}
       >
-        <Input type="password" autoComplete="current-password" {...form.register('password')} />
+        <PasswordInput autoComplete="current-password" {...form.register('password')} />
       </FormField>
       <FormError
         message={error ? authErrorMessage(error, t) : null}

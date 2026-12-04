@@ -69,7 +69,9 @@
     "soonHint": "Arrives in a later update",
     "optional": "optional",
     "errorGeneric": "Something went wrong. Try again in a moment.",
-    "errorNetwork": "Can't reach AutoDM right now. Check your connection and try again."
+    "errorNetwork": "Can't reach AutoDM right now. Check your connection and try again.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "trial": {
     "daysLeft_one": "{{count}} day left in your trial",

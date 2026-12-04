@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Button } from '../../components/ui/button.tsx'
 import { FormField } from '../../components/ui/form-field.tsx'
-import { Input } from '../../components/ui/input.tsx'
+import { PasswordInput } from '../../components/ui/password-input.tsx'
 import { authClient } from '../../lib/auth-client.ts'
 import { authErrorMessage } from './errors.ts'
 import { FormError } from './FormError.tsx'
@@ -36,10 +36,10 @@ export function ResetForm({ token, onDone }: { token: string; onDone: () => void
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
       <FormField label={t('auth.fields.newPassword')} hint={t('auth.hints.password')} error={errors.password?.message}>
-        <Input type="password" autoComplete="new-password" {...form.register('password')} />
+        <PasswordInput autoComplete="new-password" {...form.register('password')} />
       </FormField>
       <FormField label={t('auth.fields.confirmPassword')} error={errors.confirm?.message}>
-        <Input type="password" autoComplete="new-password" {...form.register('confirm')} />
+        <PasswordInput autoComplete="new-password" {...form.register('confirm')} />
       </FormField>
       <FormError message={error} />
       <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>

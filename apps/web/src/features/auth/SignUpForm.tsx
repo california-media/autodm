@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/button.tsx'
 import { FormField } from '../../components/ui/form-field.tsx'
 import { Input } from '../../components/ui/input.tsx'
+import { PasswordInput } from '../../components/ui/password-input.tsx'
 import { authClient } from '../../lib/auth-client.ts'
 import { authErrorMessage } from './errors.ts'
 import { FormError } from './FormError.tsx'
@@ -44,7 +45,7 @@ export function SignUpForm({ onSignedUp }: { onSignedUp: (email: string) => void
         <Input type="email" autoComplete="email" inputMode="email" {...form.register('email')} />
       </FormField>
       <FormField label={t('auth.fields.password')} hint={t('auth.hints.password')} error={errors.password?.message}>
-        <Input type="password" autoComplete="new-password" {...form.register('password')} />
+        <PasswordInput autoComplete="new-password" {...form.register('password')} />
       </FormField>
       <FormError message={error} />
       <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
