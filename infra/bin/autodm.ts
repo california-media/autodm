@@ -17,6 +17,9 @@ const optional = (name: string) => process.env[name] || undefined
 const cookieDomain = optional('COOKIE_DOMAIN')
 const domainName = optional('API_DOMAIN_NAME')
 const certificateArn = optional('API_CERTIFICATE_ARN')
+const instagramAppId = optional('INSTAGRAM_APP_ID')
+const instagramLogin = optional('INSTAGRAM_LOGIN') ?? 'unified'
+if (instagramLogin !== 'unified' && instagramLogin !== 'instagram') throw new Error('INSTAGRAM_LOGIN must be "unified" or "instagram"')
 
 const app = new App()
 new ApiStack(app, `AutoDm-${stage}-Api`, {
@@ -34,4 +37,6 @@ new ApiStack(app, `AutoDm-${stage}-Api`, {
   ...(cookieDomain ? { cookieDomain } : {}),
   ...(domainName ? { domainName } : {}),
   ...(certificateArn ? { certificateArn } : {}),
+  ...(instagramAppId ? { instagramAppId } : {}),
+  instagramLogin,
 })

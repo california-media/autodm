@@ -80,6 +80,45 @@ describe('go-live parameters', () => {
     expect(cmd).toContain('npx cdk deploy')
   })
 
+  describe('Instagram Login settings (2026-12-04)', () => {
+    const withInstagram = { ...good, INSTAGRAM_APP_ID: '5550001112', INSTAGRAM_APP_SECRET: 'ig-secret-value', INSTAGRAM_LOGIN: 'instagram' }
+
+    it('stores the Instagram app secret in SSM as a SecureString, but not the app id or the login choice', () => {
+      const result = validateGoLive(withInstagram, 'prod')
+      expect(result.errors).toEqual([])
+      const secret = result.params.find((p) => p.name === '/autodm/prod/INSTAGRAM_APP_SECRET')
+      expect(secret).toMatchObject({ value: 'ig-secret-value', secure: true })
+      const names = result.params.map((p) => p.name)
+      expect(names).not.toContain('/autodm/prod/INSTAGRAM_APP_ID')
+      expect(names).not.toContain('/autodm/prod/INSTAGRAM_LOGIN')
+    })
+
+    it('passes the Instagram app id and the login choice to cdk deploy, never the secret', () => {
+      const cmd = deployCommand(withInstagram, 'prod')
+      expect(cmd).toContain('INSTAGRAM_APP_ID=5550001112')
+      expect(cmd).toContain('INSTAGRAM_LOGIN=instagram')
+      expect(cmd).not.toContain('ig-secret-value')
+      expect(cmd).not.toContain('INSTAGRAM_APP_SECRET')
+    })
+
+    it('leaves them out of the deploy command when unset (the stack then uses unified)', () => {
+      const cmd = deployCommand(good, 'prod')
+      expect(cmd).not.toContain('INSTAGRAM_')
+    })
+
+    it('refuses Instagram Login without its app id or secret', () => {
+      const { INSTAGRAM_APP_ID: _id, ...noId } = withInstagram
+      expect(validateGoLive(noId, 'prod').errors.join('\n')).toMatch(/INSTAGRAM_APP_ID/)
+      const { INSTAGRAM_APP_SECRET: _secret, ...noSecret } = withInstagram
+      expect(validateGoLive(noSecret, 'prod').errors.join('\n')).toMatch(/INSTAGRAM_APP_SECRET/)
+      expect(validateGoLive({ ...good, INSTAGRAM_LOGIN: 'facebook' }, 'prod').errors.join('\n')).toMatch(/INSTAGRAM_LOGIN/)
+    })
+
+    it('masks the Instagram app secret', () => {
+      expect(maskValue('INSTAGRAM_APP_SECRET', 'ig-secret-value')).toBe('ig-•••••')
+    })
+  })
+
   it('only accepts dev or prod as the stage (go-live final review I4)', () => {
     expect(parseStage('prod')).toBe('prod')
     expect(parseStage('dev')).toBe('dev')

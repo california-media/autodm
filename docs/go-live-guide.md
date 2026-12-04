@@ -149,3 +149,35 @@ Once stage 1 works and Business Verification is approved, submit App Review in t
 Ask for **Advanced Access** for each. Everything Meta asks for (the text for each permission, the screen recording script and the test login) is prepared in **[meta-app-review.md](meta-app-review.md)**: copy, paste and record.
 
 When Meta approves, AutoDM answers everyone who comments. Nothing changes in AutoDM itself.
+
+---
+
+## Instagram Login (no Facebook Page)
+
+This is a second way for people to connect: they log in **with Instagram only**, with no Facebook Page or business portfolio. It works next to the login above. Every account keeps using the login it was connected with, so trying it or switching to it never breaks accounts that are already connected.
+
+### 1. Set it up in the Meta app (15 minutes)
+
+In the **VOYCELL** app: **Use cases** → **Instagram** → the tab **API setup with Instagram login**. The golden rule still applies: only **add**; if a field already has a different value, stop and ask your developer.
+
+1. Copy the **Instagram app ID** at the top of the tab. Next to it is the **Instagram app secret** (click Show): type it into `.env.production` yourself, don't paste it into chat. ⚠️ Never press **Reset** on it.
+2. **Set up Instagram business login** → **Business login settings** → **OAuth redirect URIs**: add `https://api.autodm.voycell.com/v1/oauth/instagram/callback` and save.
+3. **Configure webhooks**:
+   - Callback URL: `https://api.autodm.voycell.com/webhooks/instagram`
+   - Verify token: the same one you used before (your developer has it)
+   - Click **Verify and save**, then switch on **comments**, **messages** and **messaging_postbacks**
+4. **Testers:** **App roles** → **Roles** → **Add people** → **Instagram Tester**, then accept the invite in Instagram (instagram.com → **Settings** → **Apps and websites** → **Tester invites** → **Accept**). Testers you already added in stage 1 count; you don't need to add them again.
+
+Your developer then adds the app ID and secret to the settings, puts the secret in AWS and redeploys. Nothing changes for anyone yet.
+
+### 2. Try it before switching
+
+1. Open `https://autodm.voycell.com/w/<workspace>/accounts?via=instagram`. Replace `<workspace>` with what comes after `/w/` in your address bar when you're in AutoDM.
+2. Click **Connect** (or **Reconnect** on an account) and log in with Instagram. Only this connection uses the new login; everyone else still sees the old one.
+3. Test it like stage 1, step 6: comment `PRICE` from your second account and check that the reply and the DM arrive.
+
+### 3. Switch everyone
+
+When the test works, ask your developer to set `INSTAGRAM_LOGIN=instagram` and redeploy. From then on, every **Connect** button uses Instagram Login. Accounts already connected keep working; nobody has to reconnect.
+
+To switch back, your developer sets `INSTAGRAM_LOGIN=unified` and redeploys. Accounts connected with Instagram Login in the meantime keep working too.

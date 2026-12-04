@@ -79,4 +79,6 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `SMTP_HOST` / `SMTP_USER` | yes | `smtp.hostinger.com` / `no-reply@example.com` | Outgoing mail server (the password goes in SSM as `SMTP_PASS`). |
 | `SMTP_PORT` | no | `465` | |
 | `ENABLE_MOCK_PROVIDER` | no | `true` on `dev` only | Practice Instagram account; refused on `prod`. |
+| `INSTAGRAM_APP_ID` | for Instagram Login | Instagram app ID | Passed to the Lambdas only when set. Put `INSTAGRAM_APP_SECRET` in SSM first. |
+| `INSTAGRAM_LOGIN` | no | `instagram` | Passed to the Lambdas; `unified` when unset. `instagram` needs `INSTAGRAM_APP_ID`, or the deploy stops. |
 | `CDK_DEFAULT_ACCOUNT` / `CDK_DEFAULT_REGION` | set by the AWS CLI profile | `eu-central-1` | Target account and region. |

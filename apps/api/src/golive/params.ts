@@ -14,6 +14,7 @@ export const SSM_KEYS = [
   'META_APP_SECRET',
   'META_WEBHOOK_VERIFY_TOKEN',
   'META_LOGIN_CONFIG_ID',
+  'INSTAGRAM_APP_SECRET',
 ] as const
 
 /** Non-secret values passed to `cdk deploy` as environment variables. */
@@ -27,6 +28,9 @@ export const DEPLOY_KEYS = [
   'SMTP_HOST',
   'SMTP_USER',
   'META_GRAPH_VERSION',
+  // Instagram Login (no Facebook Page); the stack passes INSTAGRAM_LOGIN=unified when it is unset.
+  'INSTAGRAM_APP_ID',
+  'INSTAGRAM_LOGIN',
 ] as const
 
 const SECRET = /SECRET|PASS|KEYS|TOKEN|MONGODB_URI/

@@ -90,6 +90,51 @@ During the first live test, also confirm:
 - a DM or button tap arrives. Meta notes that accounts whose linked Facebook Page wasn't shared may not deliver `messages` webhooks.
 - which id the deauthorize and data-deletion requests carry. With Facebook Login for Business this isn't documented, and AutoDM matches by Instagram account id.
 
+## Instagram Login (no Facebook Page)
+
+AutoDM can also connect accounts with **Instagram API with Instagram Login** (`graph.instagram.com`): people log in with Instagram only, with no Facebook Page. It runs next to Unified Login. Each account keeps using the login it was connected with, so `INSTAGRAM_LOGIN` only decides how **new** connections log in.
+
+### 1. Meta dashboard (VOYCELL app, only add)
+
+Use cases → Instagram → **API setup with Instagram login** tab:
+
+| Setting | Value |
+|---|---|
+| Instagram app ID (top of the tab) | goes in `INSTAGRAM_APP_ID` |
+| Instagram app secret (same place, click Show) | goes in `INSTAGRAM_APP_SECRET`. Never press Reset |
+| Set up Instagram business login → Business login settings → **OAuth redirect URIs** | add `https://api.autodm.voycell.com/v1/oauth/instagram/callback` |
+| Configure webhooks → Callback URL | `https://api.autodm.voycell.com/webhooks/instagram` |
+| Configure webhooks → Verify token | the same value as `META_WEBHOOK_VERIFY_TOKEN` |
+| Webhook fields to subscribe | `comments`, `messages`, `messaging_postbacks` |
+
+Test accounts: App roles → Roles → Add people → **Instagram Tester**. Each tester accepts the invite in Instagram (instagram.com → Settings → Apps and websites → Tester invites → Accept).
+
+### 2. Settings and deploy
+
+Add to `.env.production` (leave `INSTAGRAM_LOGIN` out while testing; it defaults to `unified`):
+
+```
+INSTAGRAM_APP_ID=<Instagram app ID>
+INSTAGRAM_APP_SECRET=<Instagram app secret>
+```
+
+Then, in this order:
+
+1. `npm run golive:params -- --stage prod --file .env.production --apply` writes `INSTAGRAM_APP_SECRET` to SSM. (Or just that one: `aws ssm put-parameter --type SecureString --name /autodm/prod/INSTAGRAM_APP_SECRET --value '…'`.)
+2. Run the `cdk deploy` command it prints. It now carries `INSTAGRAM_APP_ID`, and `INSTAGRAM_LOGIN` when set; the stack sets `INSTAGRAM_LOGIN=unified` when it isn't.
+
+The secret must be in SSM before the deploy: the API refuses to start with `INSTAGRAM_APP_ID` but no secret. The deploy itself stops if `INSTAGRAM_LOGIN=instagram` is set without `INSTAGRAM_APP_ID`.
+
+### 3. Test before switching
+
+Open `https://autodm.voycell.com/w/<workspace>/accounts?via=instagram` and click **Connect** (or **Reconnect**). Only that connection uses Instagram Login; every other Connect button still uses Unified Login. Then comment from a tester account and check that the reply and the DM arrive.
+
+### 4. Switch everyone
+
+Set `INSTAGRAM_LOGIN=instagram` in `.env.production`, run `npm run golive:params -- --stage prod --file .env.production`, and run the `cdk deploy` command it prints. From then on, Connect uses Instagram Login. Accounts connected with Unified Login keep working and don't need to reconnect.
+
+To switch back, set `INSTAGRAM_LOGIN=unified` (or remove the line) and deploy again. Keep `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` set while any account is connected with Instagram Login, or those accounts stop working.
+
 ## Deploy the website (Hostinger)
 
 1. hPanel → Domains → create the subdomain `app.<domain>` and note its document root (e.g. `public_html/app`).
