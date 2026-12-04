@@ -6,7 +6,7 @@ import type { TenantDoc, TenantScope } from '../db/index.ts'
 import { AppError, NotFoundError } from '../errors.ts'
 import type { Logger } from '../log.ts'
 import { capabilitiesFor } from '../providers/registry.ts'
-import type { ConnectedIdentity, OAuthProvider } from '../providers/types.ts'
+import type { ConnectedIdentity, LoginVia, OAuthProvider } from '../providers/types.ts'
 import { decryptSecret, encryptSecret } from '../security/crypto.ts'
 import type { EncryptedSecret, Keyring } from '../security/crypto.ts'
 
@@ -17,6 +17,8 @@ export type SocialAccountDoc = TenantDoc & {
   providerScopedId?: string
   /** Who the platform issued the access to (Unified Login system user); matched by Meta's deauthorize/deletion. */
   providerTokenOwnerId?: string
+  /** Which login connected the account (Instagram: Unified Login or Instagram Login); unset for older accounts. */
+  login?: LoginVia
   username: string
   displayName: string
   avatarUrl: string | null
@@ -85,6 +87,7 @@ export async function completeConnect(
     scopes: identity.scopes,
     ...(identity.providerScopedId ? { providerScopedId: identity.providerScopedId } : {}),
     ...(identity.tokenOwnerId ? { providerTokenOwnerId: identity.tokenOwnerId } : {}),
+    ...(identity.login ? { login: identity.login } : {}),
     token: encryptSecret(identity.accessToken, deps.keyring),
     tokenExpiresAt: identity.tokenExpiresAt,
     status: 'active' as const,
@@ -93,7 +96,15 @@ export async function completeConnect(
 
   const existing = await accounts.findOne({ provider, providerAccountId: identity.providerAccountId })
   if (existing) {
-    await accounts.updateOne({ _id: existing._id }, { $set: profile })
+    // Ids the new login doesn't give are removed: an account moved to the other login must no longer
+    // match the old login's ids (Meta's deauthorize / data-deletion requests, own-activity checks).
+    // Only when the login changes: a same-login reconnect where Meta didn't return an id keeps the one
+    // it had (older accounts have no `login` and were connected with Unified Login).
+    const switched = identity.login !== undefined && identity.login !== (existing.login ?? 'unified')
+    const stale: Partial<Record<'providerScopedId' | 'providerTokenOwnerId', ''>> = {}
+    if (switched && !identity.providerScopedId) stale.providerScopedId = ''
+    if (switched && !identity.tokenOwnerId) stale.providerTokenOwnerId = ''
+    await accounts.updateOne({ _id: existing._id }, Object.keys(stale).length > 0 ? { $set: profile, $unset: stale } : { $set: profile })
     await audit(scope, userId, existing._id, identity, provider, true)
     return { accountId: existing._id.toHexString(), reconnected: true }
   }
@@ -161,6 +172,7 @@ export function toConnectedAccount(doc: SocialAccountDoc): ConnectedAccount {
     displayName: doc.displayName,
     avatarUrl: doc.avatarUrl,
     status: doc.status,
+    login: doc.login ?? null,
     connectedAt: doc.connectedAt.toISOString(),
     capabilities: capabilitiesFor(doc.provider),
   }

@@ -30,9 +30,11 @@ export function createInstagram(env: InstagramEnv, fetchImpl: typeof fetch = fet
     if (!provider) throw new NotFoundError('That Instagram login is not set up')
     return provider
   }
+  // A settings problem on our side, not a dead key: retryable, so the account is never marked "Needs
+  // reconnecting" for it, and restoring the setting makes it work again without reconnecting.
   const forKey = (accessToken: string): SocialProvider => {
     const provider = isInstagramLoginKey(accessToken) ? instagram : unified
-    if (!provider) throw new ProviderError("This account was connected with an Instagram login that isn't set up any more", 'token_invalid', false)
+    if (!provider) throw new ProviderError("This account was connected with an Instagram login that isn't set up any more", 'login_not_configured', true)
     return provider
   }
   const byKey = (ctx: ProviderContext) => forKey(ctx.accessToken)

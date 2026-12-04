@@ -85,6 +85,17 @@ describe('Instagram Unified Login', () => {
     expect(assigned.searchParams.get('fields')).toBe('id,username')
   })
 
+  it('says each account was connected with Unified Login', async () => {
+    const { fetchImpl } = fakeFetch({
+      [`GET ${GRAPH}/oauth/access_token`]: { body: { access_token: 'BISU-token' } },
+      [`GET ${GRAPH}/me/assigned_instagram_accounts`]: { body: { data: [{ id: IG, username: 'maya.bakes' }] } },
+      [`GET ${GRAPH}/${IG}`]: { body: { name: 'Maya Bakes' } },
+      [`GET ${GRAPH}/me`]: { body: { id: 'system-user-1' } },
+    })
+    const [identity] = await createInstagramProvider(env, fetchImpl).exchangeCode({ code: 'CODE', redirectUri: 'r' })
+    expect(identity?.login).toBe('unified')
+  })
+
   it('proves every call with the app secret, as apps with "Require app secret" need (review recommendation)', async () => {
     const { calls, fetchImpl } = fakeFetch({ [`POST ${GRAPH}/${IG}/messages`]: { body: { message_id: 'm' } } })
     await createInstagramProvider(env, fetchImpl).sendDirectMessage(ctx, 'u', { text: 'Hi' })

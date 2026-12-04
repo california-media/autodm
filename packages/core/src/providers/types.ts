@@ -15,6 +15,8 @@ export interface ConnectedIdentity {
   scopes: string[]
   /** Who the platform issued the access to (Unified Login: the business-integration system user). */
   tokenOwnerId?: string
+  /** Which login issued the access, for platforms that offer more than one. */
+  login?: LoginVia
 }
 
 /**

@@ -12,8 +12,8 @@ import type { SocialAccountDoc } from './service.ts'
 const RENEW_WITHIN_MS = 10 * 86_400_000
 
 /**
- * Daily: renew platform access keys that expire within 10 days. Only a platform refusal marks the account
- * "Needs reconnecting"; anything else is retried the next day.
+ * Daily: renew platform access keys that expire within 10 days. Only the platform saying the key is no
+ * longer valid marks the account "Needs reconnecting"; anything else is retried the next day.
  */
 export async function refreshExpiringTokens(
   deps: { data: DataAccess; keyring: Keyring; env: Env; logger: Logger; providerFor?: (id: SocialAccountDoc['provider']) => SocialProvider },
@@ -43,9 +43,9 @@ export async function refreshExpiringTokens(
       )
       result.refreshed++
     } catch (err) {
-      // Only a platform refusal means the person must reconnect. Temporary platform errors and our own
-      // mistakes (missing key, bad settings) leave the account alone and are retried tomorrow.
-      if (!(err instanceof ProviderError) || err.retryable) {
+      // Only a dead key means the person must reconnect. Other refusals, temporary platform errors and our
+      // own mistakes (missing key, bad settings) leave the account alone and are retried tomorrow.
+      if (!(err instanceof ProviderError) || err.providerCode !== 'token_invalid') {
         deps.logger.warn({ err, accountId: account._id.toHexString() }, 'token refresh failed; will retry tomorrow')
         result.skipped++
         continue

@@ -127,12 +127,59 @@ describe('Instagram Login: connecting (no Facebook Page needed)', () => {
     await expect(provider(noId.fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })).rejects.toBeInstanceOf(ValidationError)
   })
 
+  it('refuses an account id sent as a number too large to keep exactly, and accepts a small numeric one', async () => {
+    const withId = (userId: unknown) =>
+      fakeFetch({
+        'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
+        'GET https://graph.instagram.com/access_token': { body: { access_token: 'long' } },
+        [`GET ${GRAPH}/me`]: { body: { user_id: userId, username: 'maya.bakes', account_type: 'BUSINESS' } },
+      }).fetchImpl
+    // A 17-digit id in JSON is read as an inexact number: connecting it would store the wrong account.
+    const err = await provider(withId(2 ** 53 + 2)).exchangeCode({ code: 'C', redirectUri: 'r' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ValidationError)
+    expect(err).toMatchObject({ details: { reason: 'instagram_account_id' } })
+    const [identity] = await provider(withId(1784140)).exchangeCode({ code: 'C', redirectUri: 'r' })
+    expect(identity?.providerAccountId).toBe('1784140')
+  })
+
+  it('says the account was connected with Instagram Login', async () => {
+    const { fetchImpl } = fakeFetch({
+      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
+      'GET https://graph.instagram.com/access_token': { body: { access_token: 'IGAA-long' } },
+      [`GET ${GRAPH}/me`]: { body: { user_id: IG, username: 'maya.bakes', account_type: 'BUSINESS' } },
+    })
+    const [identity] = await provider(fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' })
+    expect(identity?.login).toBe('instagram')
+  })
+
   it('renews the 60-day key', async () => {
     const { calls, fetchImpl } = fakeFetch({ 'GET https://graph.instagram.com/refresh_access_token': { body: { access_token: 'IGAA-new', expires_in: 5_184_000 } } })
     const fresh = await provider(fetchImpl).refreshAccessToken('IGAA-old')
     expect(fresh.accessToken).toBe('IGAA-new')
     expect(fresh.tokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 59 * 86_400_000)
     expect(calls[0]?.url).toContain('grant_type=ig_refresh_token')
+  })
+
+  it('tries the versioned address when Instagram refuses the renewal, as for the 60-day exchange', async () => {
+    const { calls, fetchImpl } = fakeFetch({
+      'GET https://graph.instagram.com/refresh_access_token': {
+        status: 400,
+        body: { error: { message: 'Unsupported request - method type: get', code: 100 } },
+      },
+      [`GET ${GRAPH}/refresh_access_token`]: { body: { access_token: 'IGAA-new', expires_in: 5_184_000 } },
+    })
+    const fresh = await provider(fetchImpl).refreshAccessToken('IGAA-old')
+    expect(fresh.accessToken).toBe('IGAA-new')
+    expect(calls.map((c) => c.url.split('?')[0])).toEqual(['https://graph.instagram.com/refresh_access_token', `${GRAPH}/refresh_access_token`])
+    expect(calls[1]?.url).toContain('grant_type=ig_refresh_token')
+  })
+
+  it('does not try the other address when Instagram is only busy (the renewal is retried tomorrow)', async () => {
+    const { calls, fetchImpl } = fakeFetch({
+      'GET https://graph.instagram.com/refresh_access_token': { status: 503, body: { error: { message: 'busy', code: 2 } } },
+    })
+    await expect(provider(fetchImpl).refreshAccessToken('IGAA-old')).rejects.toMatchObject({ retryable: true })
+    expect(calls).toHaveLength(1)
   })
 
   it('subscribes the account to comments, messages and button taps, and unsubscribes on disconnect', async () => {
@@ -274,6 +321,26 @@ describe('Instagram Login: taps', () => {
     expect(result.events).toEqual([expect.objectContaining({ kind: 'postback', objectId: 'mid-3', text: "I'm following ✅" })])
     // Instagram Login honours user_id, so only that person's thread is looked up.
     expect(new URL(calls[0]?.url ?? '').searchParams.get('user_id')).toBe('IGSID-7')
+  })
+
+  it("returns only the person's messages, never the account's own button card, whatever id Instagram shows for the account", async () => {
+    const { fetchImpl } = fakeFetch({
+      [`GET ${GRAPH}/me/conversations`]: { body: { data: [{ id: 'T-1' }] } },
+      [`GET ${GRAPH}/T-1/messages`]: {
+        body: {
+          data: [
+            { id: 'mid-card', message: "Tap the button and I'll send it over 👇", from: { id: '9001', username: 'maya.bakes' }, created_time: '2026-12-04T11:48:10+0000' },
+            { id: 'mid-tap', message: "I'm following ✅", from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:48:26+0000' },
+          ],
+        },
+      },
+    })
+    const since = new Date('2026-12-04T11:48:00Z')
+    const byId = await provider(fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since })
+    expect(byId.events.map((e) => e.objectId)).toEqual(['mid-tap'])
+    // The id from a comment may differ from the person's messaging id: their username still recognises them.
+    const byUsername = await provider(fetchImpl).listMessagesFrom!(ctx, { userId: 'comment-id-7', username: 'waqar', since })
+    expect(byUsername.events.map((e) => e.objectId)).toEqual(['mid-tap'])
   })
 
   it('accepts notifications signed with the Instagram app secret or the Meta app secret', () => {

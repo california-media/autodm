@@ -73,6 +73,17 @@ describe('one Instagram, two logins (accounts connected either way keep working)
     const instagramOnly = createInstagram(loadEnv({ ...base, ...instagram, INSTAGRAM_LOGIN: 'instagram' }))
     expect(new URL(instagramOnly.authorizationUrl({ state: 'S', redirectUri: 'r' })).host).toBe('www.instagram.com')
   })
+
+  it("treats a login that isn't set up any more as a settings problem, not a dead key (restoring the setting fixes it)", async () => {
+    const notSetUp = { providerCode: 'login_not_configured', retryable: true }
+    const unifiedOnly = createInstagram(loadEnv({ ...base, ...unified }))
+    await expect(unifiedOnly.sendDirectMessage({ providerAccountId: '178', accessToken: 'IGAA-long' }, 'u', { text: 'x' })).rejects.toMatchObject(notSetUp)
+    await expect(unifiedOnly.refreshAccessToken('IGAA-long')).rejects.toMatchObject(notSetUp)
+    const instagramOnly = createInstagram(loadEnv({ ...base, ...instagram, INSTAGRAM_LOGIN: 'instagram' }))
+    await expect(instagramOnly.sendDirectMessage({ providerAccountId: '178', accessToken: 'EAAB-system-user' }, 'u', { text: 'x' })).rejects.toMatchObject(
+      notSetUp,
+    )
+  })
 })
 
 describe('Instagram in the catalog', () => {

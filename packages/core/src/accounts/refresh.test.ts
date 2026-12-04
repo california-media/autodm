@@ -6,6 +6,7 @@ import { closeMongo, ObjectId } from '../db/index.ts'
 import { loadEnv } from '../env.ts'
 import { ProviderError } from '../errors.ts'
 import { createLogger } from '../log.ts'
+import { createInstagram } from '../providers/instagram/dispatch.ts'
 import { createMockProvider } from '../providers/mock.ts'
 import type { SocialProvider } from '../providers/types.ts'
 import { decryptSecret, encryptSecret, parseKeyring } from '../security/crypto.ts'
@@ -27,7 +28,7 @@ const now = new Date('2026-12-01T00:00:00Z')
 let db: Db
 let data: DataAccess
 
-async function seed(username: string, expiresInDays: number, status = 'active') {
+async function seed(username: string, expiresInDays: number, status = 'active', token = `old-${username}`) {
   const orgId = new ObjectId()
   const id = await data.forOrg(orgId).collection('social_accounts').insertOne({
     provider: 'mock',
@@ -37,7 +38,7 @@ async function seed(username: string, expiresInDays: number, status = 'active') 
     avatarUrl: null,
     status,
     scopes: [],
-    token: encryptSecret(`old-${username}`, keyring),
+    token: encryptSecret(token, keyring),
     tokenExpiresAt: new Date(now.getTime() + expiresInDays * DAY),
     connectedAt: now,
     connectedBy: 'u',
@@ -90,5 +91,36 @@ describe('refreshExpiringTokens', () => {
       now,
     )
     expect((await db.collection('social_accounts').findOne({ _id: flaky.id }))?.status).toBe('active')
+  })
+
+  it('only a dead key means reconnecting: any other refusal leaves the account as it is and tries again tomorrow', async () => {
+    const odd = await seed('odd', 2)
+    const result = await refreshExpiringTokens(
+      { data, keyring, env, logger, providerFor: () => failing(new ProviderError('Unsupported request - method type: get', 'graph_100', false)) },
+      now,
+    )
+    expect(result.expired).toBe(0)
+    expect(await db.collection('social_accounts').findOne({ _id: odd.id })).toMatchObject({ status: 'active' })
+    expect((await db.collection('social_accounts').findOne({ _id: odd.id }))?.lastError).toBeUndefined()
+  })
+
+  it("keeps an Instagram Login account when that login isn't set up any more (restoring the setting fixes it)", async () => {
+    const stranded = await seed('stranded', 2, 'active', 'IGAA-stranded')
+    const unifiedOnly = createInstagram(
+      loadEnv({
+        APP_ORIGIN: 'https://app.example.test',
+        API_ORIGIN: 'https://api.example.test',
+        MONGODB_URI: 'mongodb://x',
+        BETTER_AUTH_SECRET: 's'.repeat(32),
+        TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 1).toString('base64')}`,
+        META_APP_ID: 'app-1',
+        META_APP_SECRET: 'meta-secret',
+        META_LOGIN_CONFIG_ID: 'cfg-1',
+        META_WEBHOOK_VERIFY_TOKEN: 'verify',
+      }),
+      (async () => new Response('{}', { status: 500 })) as typeof fetch,
+    )
+    await refreshExpiringTokens({ data, keyring, env, logger, providerFor: () => unifiedOnly }, now)
+    expect(await db.collection('social_accounts').findOne({ _id: stranded.id })).toMatchObject({ status: 'active' })
   })
 })

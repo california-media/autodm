@@ -4,6 +4,9 @@ import { providerIdSchema } from './providers.ts'
 
 export const accountStatusSchema = z.enum(['active', 'expired', 'revoked', 'error'])
 
+/** For Instagram: `unified` = Facebook Login for Business, `instagram` = Instagram Login (no Facebook Page). */
+export const loginViaSchema = z.enum(['unified', 'instagram'])
+
 /** A connected social account as the browser sees it. Never includes credentials. */
 export const connectedAccountSchema = z.object({
   id: z.string(),
@@ -12,6 +15,8 @@ export const connectedAccountSchema = z.object({
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   status: accountStatusSchema,
+  /** Which login connected the account; null when not known (accounts connected before it was remembered). */
+  login: loginViaSchema.nullable().optional(),
   connectedAt: z.iso.datetime(),
   capabilities: z.array(z.enum(CAPABILITIES)),
 })
@@ -19,7 +24,7 @@ export const connectedAccountSchema = z.object({
 export const accountListSchema = z.object({ accounts: z.array(connectedAccountSchema) })
 
 /** `via`: for Instagram, which login to use for this connection (`instagram` = Instagram Login, no Facebook Page). */
-export const connectStartSchema = z.object({ provider: providerIdSchema, via: z.enum(['unified', 'instagram']).optional() })
+export const connectStartSchema = z.object({ provider: providerIdSchema, via: loginViaSchema.optional() })
 export const connectStartResponseSchema = z.object({ url: z.url() })
 
 /** Result codes the connect flow sends back to the app in `?connect=`. */
@@ -29,6 +34,8 @@ export const CONNECT_RESULTS = [
   'no_account',
   'account_in_use',
   'trial_already_used',
+  /** Instagram Login: a personal Instagram account (only Business or Creator accounts can connect). */
+  'not_professional',
   'invalid_state',
   'not_found',
   'failed',

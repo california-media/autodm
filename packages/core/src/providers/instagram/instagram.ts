@@ -123,6 +123,7 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
           tokenExpiresAt: expiresAt(token.expires_in),
           scopes: [...INSTAGRAM_SCOPES],
           ...(owner.id ? { tokenOwnerId: String(owner.id) } : {}),
+          login: 'unified',
         })
       }
       return identities

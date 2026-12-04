@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CAPABILITIES } from '../capabilities.ts'
 import { ROLES, canManageWorkspace } from '../roles.ts'
 import { isValidTimeZone } from '../timezones.ts'
-import { accountListSchema, connectStartSchema } from './accounts.ts'
+import { CONNECT_RESULTS, accountListSchema, connectStartSchema } from './accounts.ts'
 import { auditPageSchema } from './audit.ts'
 import { authConfigSchema } from './auth-config.ts'
 import { providerCatalogSchema } from './providers.ts'
@@ -77,6 +77,28 @@ describe('accounts, providers, audit, auth config', () => {
     }
     expect(accountListSchema.parse({ accounts: [account] }).accounts).toHaveLength(1)
     expect(() => accountListSchema.parse({ accounts: [{ ...account, capabilities: ['teleport'] }] })).toThrow()
+  })
+
+  it('says which login connected each account (null when unknown)', () => {
+    const account = {
+      id: 'a',
+      provider: 'instagram',
+      username: 'maya.bakes',
+      displayName: 'Maya',
+      avatarUrl: null,
+      status: 'active',
+      connectedAt: NOW,
+      capabilities: ['private_reply'],
+    }
+    const logins = accountListSchema
+      .parse({ accounts: [{ ...account, login: 'instagram' }, { ...account, login: 'unified' }, { ...account, login: null }] })
+      .accounts.map((a) => a.login)
+    expect(logins).toEqual(['instagram', 'unified', null])
+    expect(() => accountListSchema.parse({ accounts: [{ ...account, login: 'myspace' }] })).toThrow()
+  })
+
+  it('has a connect result for Instagram accounts that are not Business or Creator accounts', () => {
+    expect(CONNECT_RESULTS).toContain('not_professional')
   })
 
   it('parses catalogs, audit pages and auth config', () => {

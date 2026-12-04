@@ -13,6 +13,7 @@ import { processEvent } from '../events/process.ts'
 import { createLogger } from '../log.ts'
 import type { PracticeOutboxDoc } from '../practice/outbox.ts'
 import { buildPracticeCommentWebhook, buildPracticeMessageWebhook } from '../practice/simulate.ts'
+import { createInstagram } from '../providers/instagram/dispatch.ts'
 import { createMockProvider } from '../providers/mock.ts'
 import type { QueueJob } from '../queue/types.ts'
 import type { SocialProvider } from '../providers/types.ts'
@@ -458,6 +459,26 @@ describe('automation engine', () => {
       refusing('sendPublicCommentReply', 'token_invalid')
       await comment('anyone', 'PRICE')
       expect(await scope.collection('social_accounts').findOne({ _id: account._id })).toMatchObject({ status: 'expired', lastError: 'token_invalid' })
+    })
+
+    it("keeps the account connected when its Instagram login isn't set up any more (a settings problem: the send is retried)", async () => {
+      await automation()
+      await scope.collection('social_accounts').updateOne({ _id: account._id }, { $set: { token: encryptSecret('IGAA-long', keyring) } })
+      const unifiedOnly = loadEnv({
+        APP_ORIGIN: 'https://app.example.test',
+        API_ORIGIN: 'https://api.example.test',
+        MONGODB_URI: 'mongodb://x',
+        BETTER_AUTH_SECRET: 's'.repeat(32),
+        TOKEN_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 1).toString('base64')}`,
+        META_APP_ID: 'app-1',
+        META_APP_SECRET: 'meta-secret',
+        META_LOGIN_CONFIG_ID: 'cfg-1',
+        META_WEBHOOK_VERIFY_TOKEN: 'verify',
+      })
+      providerOverride = createInstagram(unifiedOnly, (async () => new Response('{}', { status: 500 })) as typeof fetch)
+      await comment('anyone', 'PRICE').catch(() => undefined)
+      expect(await scope.collection('social_accounts').findOne({ _id: account._id })).toMatchObject({ status: 'active' })
+      expect((await scope.collection<SocialAccountDoc>('social_accounts').findOne({ _id: account._id }))?.lastError).toBeUndefined()
     })
 
     describe('messages switched off in Instagram (live test 2026-11-30)', () => {

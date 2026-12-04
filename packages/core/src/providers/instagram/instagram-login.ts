@@ -34,6 +34,13 @@ interface MeResponse {
 
 const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
 
+/** An id as text, or null. A number is only trusted while it's exact: a 17-digit id read from JSON isn't. */
+function exactId(value: unknown): string | null {
+  if (typeof value === 'string') return value === '' ? null : value
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
+  return null
+}
+
 function unwrapToken(res: ShortTokenResponse): TokenResponse {
   const token = 'data' in res ? res.data[0] : res
   if (!token?.access_token) throw new ValidationError('Instagram did not return an access key', { reason: 'instagram_token' })
@@ -83,17 +90,19 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
     }
   }
 
-  // The 60-day key. Meta documents the unversioned address; the live test of 2026-11-30 got
-  // "Unsupported request - method type: get" there, so the versioned one is tried before giving up.
-  const longLived = async (shortToken: string) => {
-    const params = { grant_type: 'ig_exchange_token', client_secret: appSecret, access_token: shortToken }
+  // Getting and renewing the 60-day key. Meta documents the unversioned address; the live test of
+  // 2026-11-30 got "Unsupported request - method type: get" there, so the versioned one is tried before
+  // giving up. A temporary failure isn't retried here: the caller tries again later.
+  const tokenCall = async (path: string, params: Record<string, string>) => {
     try {
-      return await graphRequest<TokenResponse>(fetchImpl, withQuery('https://graph.instagram.com/access_token', params))
+      return await graphRequest<TokenResponse>(fetchImpl, withQuery(`https://graph.instagram.com${path}`, params))
     } catch (err) {
       if (!(err instanceof ProviderError) || err.retryable) throw err
-      return graphRequest<TokenResponse>(fetchImpl, withQuery(`${graph}/access_token`, params))
+      return graphRequest<TokenResponse>(fetchImpl, withQuery(`${graph}${path}`, params))
     }
   }
+  const longLived = (shortToken: string) =>
+    tokenCall('/access_token', { grant_type: 'ig_exchange_token', client_secret: appSecret, access_token: shortToken })
 
   return {
     id: 'instagram',
@@ -126,30 +135,27 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
         throw new ValidationError('Only Instagram Business or Creator accounts can be connected', { reason: 'instagram_account_type' })
       }
       // `user_id` is the professional-account id webhooks use (the same id Unified Login uses).
-      if (me.user_id === undefined || me.user_id === null || String(me.user_id) === '') {
-        throw new ValidationError('Instagram did not return the account id', { reason: 'instagram_account_id' })
-      }
+      const accountId = exactId(me.user_id)
+      if (!accountId) throw new ValidationError('Instagram did not return the account id', { reason: 'instagram_account_id' })
       const username = me.username ?? ''
-      const scopedId = me.id === undefined || me.id === null ? '' : String(me.id)
+      const scopedId = exactId(me.id)
       return [
         {
-          providerAccountId: String(me.user_id),
-          ...(scopedId && scopedId !== String(me.user_id) ? { providerScopedId: scopedId } : {}),
+          providerAccountId: accountId,
+          ...(scopedId && scopedId !== accountId ? { providerScopedId: scopedId } : {}),
           username,
           displayName: me.name ?? username,
           avatarUrl: me.profile_picture_url ?? null,
           accessToken: long.access_token,
           tokenExpiresAt: expiresAt(long.expires_in),
           scopes: grantedScopes(short.permissions),
+          login: 'instagram',
         },
       ]
     },
 
     refreshAccessToken: async (accessToken) => {
-      const fresh = await graphRequest<TokenResponse>(
-        fetchImpl,
-        withQuery('https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token', ...auth(accessToken) }),
-      )
+      const fresh = await tokenCall('/refresh_access_token', { grant_type: 'ig_refresh_token', ...auth(accessToken) })
       return { accessToken: fresh.access_token, tokenExpiresAt: expiresAt(fresh.expires_in) }
     },
 
@@ -251,7 +257,7 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
 
     // Backup only: with Instagram Login Meta sends tap notifications. Here `user_id` is honoured, so the
     // person's thread is found directly; it's remembered all the same (reads are slow).
-    listMessagesFrom: async (ctx, { userId, since, threadId }) => {
+    listMessagesFrom: async (ctx, { userId, username, since, threadId }) => {
       assertRoomForBackgroundReads()
       const readThread = (id: string) =>
         graphRequest<{ data?: ThreadMessage[] }>(
@@ -282,10 +288,14 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
         res = await readThread(thread)
       }
 
+      // Keep only the person's own messages. Here the account's messages may carry another id than
+      // `providerAccountId`, and the tap check treats whatever is returned as the person's, so our own
+      // button card must never come back as their tap.
+      const fromPerson = (from: { id?: string; username?: string }) => from.id === userId || (Boolean(username) && from.username === username)
       const events: NormalizedEvent[] = []
       for (const m of res.data ?? []) {
         const at = m.created_time ? new Date(m.created_time) : null
-        if (!at || at < since || !m.from?.id || m.from.id === ctx.providerAccountId) continue
+        if (!at || at < since || !m.from?.id || !fromPerson(m.from)) continue
         events.push({
           provider: 'instagram',
           accountProviderId: ctx.providerAccountId,
