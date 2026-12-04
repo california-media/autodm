@@ -38,7 +38,9 @@ A test (`packages/core/src/env.docs.test.ts`) fails if a variable the code valid
 | `META_APP_SECRET` | with `META_APP_ID` | — | the **Meta app secret** from the same page. It also signs webhooks | **SSM** |
 | `META_WEBHOOK_VERIFY_TOKEN` | with `META_APP_ID` | — | any long random string; paste the same value in the Meta webhook settings | **SSM** |
 | `META_LOGIN_CONFIG_ID` | with `META_APP_ID` | — | the **configuration ID** from Instagram use case → API setup with Unified login → Configure your app | **SSM** |
-| `INSTAGRAM_APP_SECRET` | no | — | optional: the **Instagram app secret** (Instagram use case → API setup with Instagram login). Also accepted on webhook signatures, for a webhook set up on that tab | **SSM** |
+| `INSTAGRAM_APP_SECRET` | no | — | the **Instagram app secret** (Instagram use case → API setup with Instagram login). Needed for Instagram Login; also accepted on webhook signatures | **SSM** |
+| `INSTAGRAM_APP_ID` | for Instagram Login | — | the **Instagram app ID** from the same tab | Lambda env |
+| `INSTAGRAM_LOGIN` | no | `unified` | which login **Connect Instagram** uses for new connections: `unified` (Facebook Login for Business) or `instagram` (Instagram Login, no Facebook Page). Accounts already connected keep working either way | Lambda env |
 | `META_GRAPH_VERSION` | no | `v27.0` | `v27.0` | Lambda env |
 
 ### Lambda-only

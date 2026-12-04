@@ -51,6 +51,13 @@ export const envShape = {
   META_LOGIN_CONFIG_ID: z.string().min(1).optional(),
   /** Optional: the Instagram app secret ("API setup with Instagram login"), also accepted on webhook signatures. */
   INSTAGRAM_APP_SECRET: z.string().min(1).optional(),
+  /** Instagram Login (no Facebook Page): the Instagram app ID from the "API setup with Instagram login" tab. */
+  INSTAGRAM_APP_ID: z.string().min(1).optional(),
+  /**
+   * Which login "Connect Instagram" uses for new connections: `unified` (Facebook Login for Business) or
+   * `instagram` (Instagram Login, like ManyChat). Accounts already connected keep working either way.
+   */
+  INSTAGRAM_LOGIN: z.enum(['unified', 'instagram']).default('unified'),
   META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/, 'Must look like v27.0').default('v27.0'),
 }
 

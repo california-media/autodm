@@ -1,0 +1,309 @@
+import type { Env } from '../../env.ts'
+import { ProviderError, ValidationError } from '../../errors.ts'
+import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
+import { verifyHubSignature } from '../signature.ts'
+import type { NormalizedEvent } from '../events.ts'
+import type { OutboundMessage, ProviderContext, SocialProvider } from '../types.ts'
+import { graphRequest, withQuery } from './graph.ts'
+import { normalizeInstagramPayload } from './normalize.ts'
+import { assertRoomForBackgroundReads, cardRefused, formEncode, kindOf, messageBody, plainVersion } from './shared.ts'
+import type { CommentItem, MediaItem, ThreadMessage } from './shared.ts'
+
+/** Instagram Login permissions (App Review asks for these three). */
+export const INSTAGRAM_LOGIN_SCOPES = ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']
+
+type InstagramLoginEnv = Pick<Env, 'META_GRAPH_VERSION'> & Partial<Pick<Env, 'INSTAGRAM_APP_ID' | 'INSTAGRAM_APP_SECRET' | 'META_APP_SECRET'>>
+
+interface TokenResponse {
+  access_token: string
+  expires_in?: number
+  permissions?: string | string[]
+}
+
+/** The code exchange may answer `{access_token, …}` or `{data: [{access_token, …}]}`; accept both. */
+type ShortTokenResponse = TokenResponse | { data: TokenResponse[] }
+
+interface MeResponse {
+  id?: string | number
+  user_id?: string | number
+  username?: string
+  name?: string
+  profile_picture_url?: string
+  account_type?: string
+}
+
+const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
+
+function unwrapToken(res: ShortTokenResponse): TokenResponse {
+  const token = 'data' in res ? res.data[0] : res
+  if (!token?.access_token) throw new ValidationError('Instagram did not return an access key', { reason: 'instagram_token' })
+  return token
+}
+
+function grantedScopes(permissions: TokenResponse['permissions']): string[] {
+  const list = Array.isArray(permissions) ? permissions : (permissions ?? '').split(',')
+  const granted = list.map((p) => p.trim()).filter(Boolean)
+  return granted.length ? granted : [...INSTAGRAM_LOGIN_SCOPES]
+}
+
+/**
+ * Instagram API with Instagram Login (owner decision 2026-12-04, option C; like ManyChat):
+ * - creators log in with Instagram itself: no Facebook Page and no Facebook business needed, only an
+ *   Instagram Business or Creator account;
+ * - Meta sends comment, message and button-tap notifications for these accounts (signed with the
+ *   Instagram app secret), so taps don't depend on reading conversations;
+ * - the key lasts 60 days and is renewed by the daily refresh job;
+ * - every call goes to graph.instagram.com as the account itself (`me`).
+ * Keys from this login start with "IG"; Unified Login's start with "EAA" (see dispatch.ts).
+ */
+export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: typeof fetch = fetch): SocialProvider {
+  const appId = env.INSTAGRAM_APP_ID ?? ''
+  const appSecret = env.INSTAGRAM_APP_SECRET ?? ''
+  // Notifications for Instagram Login are signed with the Instagram app secret; ones set up on the Meta
+  // app itself, with the Meta app secret. Both belong to us.
+  const webhookSecrets = [appSecret, env.META_APP_SECRET].filter((k): k is string => Boolean(k))
+  const graph = `https://graph.instagram.com/${env.META_GRAPH_VERSION}`
+  const expiresAt = (seconds: number | undefined) => (seconds ? new Date(Date.now() + seconds * 1000) : null)
+  const auth = (accessToken: string) => ({ access_token: accessToken })
+
+  const post = <T>(path: string, ctx: ProviderContext, body: Record<string, unknown>, form = false) =>
+    graphRequest<T>(fetchImpl, withQuery(`${graph}${path}`, auth(ctx.accessToken)), {
+      method: 'POST',
+      headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
+      body: form ? formEncode(body) : JSON.stringify(body),
+    })
+
+  const sendMessage = async (ctx: ProviderContext, recipient: Record<string, string>, message: OutboundMessage) => {
+    const send = (m: OutboundMessage) => post<{ message_id: string }>('/me/messages', ctx, { recipient, message: messageBody(m) })
+    try {
+      return { id: (await send(message)).message_id }
+    } catch (err) {
+      if (!message.buttons?.length || !cardRefused(err)) throw err
+      return { id: (await send(plainVersion(message))).message_id }
+    }
+  }
+
+  // The 60-day key. Meta documents the unversioned address; the live test of 2026-11-30 got
+  // "Unsupported request - method type: get" there, so the versioned one is tried before giving up.
+  const longLived = async (shortToken: string) => {
+    const params = { grant_type: 'ig_exchange_token', client_secret: appSecret, access_token: shortToken }
+    try {
+      return await graphRequest<TokenResponse>(fetchImpl, withQuery('https://graph.instagram.com/access_token', params))
+    } catch (err) {
+      if (!(err instanceof ProviderError) || err.retryable) throw err
+      return graphRequest<TokenResponse>(fetchImpl, withQuery(`${graph}/access_token`, params))
+    }
+  }
+
+  return {
+    id: 'instagram',
+    name: 'Instagram',
+    capabilities: () => [...INSTAGRAM_CAPABILITIES],
+
+    authorizationUrl: ({ state, redirectUri }) =>
+      withQuery('https://www.instagram.com/oauth/authorize', {
+        client_id: appId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: INSTAGRAM_LOGIN_SCOPES.join(','),
+        state,
+      }),
+
+    exchangeCode: async ({ code, redirectUri }) => {
+      const short = unwrapToken(
+        await graphRequest<ShortTokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code }).toString(),
+        }),
+      )
+      const long = await longLived(short.access_token)
+      const me = await graphRequest<MeResponse>(
+        fetchImpl,
+        withQuery(`${graph}/me`, { fields: 'id,user_id,username,name,profile_picture_url,account_type', ...auth(long.access_token) }),
+      )
+      if (!PROFESSIONAL.has((me.account_type ?? '').toUpperCase())) {
+        throw new ValidationError('Only Instagram Business or Creator accounts can be connected', { reason: 'instagram_account_type' })
+      }
+      // `user_id` is the professional-account id webhooks use (the same id Unified Login uses).
+      if (me.user_id === undefined || me.user_id === null || String(me.user_id) === '') {
+        throw new ValidationError('Instagram did not return the account id', { reason: 'instagram_account_id' })
+      }
+      const username = me.username ?? ''
+      const scopedId = me.id === undefined || me.id === null ? '' : String(me.id)
+      return [
+        {
+          providerAccountId: String(me.user_id),
+          ...(scopedId && scopedId !== String(me.user_id) ? { providerScopedId: scopedId } : {}),
+          username,
+          displayName: me.name ?? username,
+          avatarUrl: me.profile_picture_url ?? null,
+          accessToken: long.access_token,
+          tokenExpiresAt: expiresAt(long.expires_in),
+          scopes: grantedScopes(short.permissions),
+        },
+      ]
+    },
+
+    refreshAccessToken: async (accessToken) => {
+      const fresh = await graphRequest<TokenResponse>(
+        fetchImpl,
+        withQuery('https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token', ...auth(accessToken) }),
+      )
+      return { accessToken: fresh.access_token, tokenExpiresAt: expiresAt(fresh.expires_in) }
+    },
+
+    // Stop this account's events reaching AutoDM. The person removes the app itself in Instagram
+    // (Settings → Apps and websites); Meta then calls our deauthorize callback.
+    revoke: async (ctx) => {
+      await graphRequest(fetchImpl, withQuery(`${graph}/me/subscribed_apps`, auth(ctx.accessToken)), { method: 'DELETE' })
+    },
+
+    subscribeToWebhooks: async (ctx) => {
+      await graphRequest(
+        fetchImpl,
+        withQuery(`${graph}/me/subscribed_apps`, { subscribed_fields: 'comments,messages,messaging_postbacks', ...auth(ctx.accessToken) }),
+        { method: 'POST' },
+      )
+    },
+
+    getPosts: async (ctx, opts = {}) => {
+      const res = await graphRequest<{ data?: MediaItem[] }>(
+        fetchImpl,
+        withQuery(`${graph}/me/media`, {
+          fields: 'id,caption,media_product_type,media_type,permalink,thumbnail_url,media_url,timestamp',
+          limit: opts.limit ?? 25,
+          ...auth(ctx.accessToken),
+        }),
+      )
+      return (res.data ?? []).map((m) => ({
+        providerPostId: m.id,
+        kind: kindOf(m),
+        caption: m.caption ?? null,
+        thumbnailUrl: m.thumbnail_url ?? m.media_url ?? null,
+        permalink: m.permalink ?? null,
+        postedAt: m.timestamp ? new Date(m.timestamp) : new Date(0),
+      }))
+    },
+
+    sendPublicCommentReply: async (ctx, commentId, text) => {
+      const res = await post<{ id: string }>(`/${encodeURIComponent(commentId)}/replies`, ctx, { message: text }, true)
+      return { id: res.id }
+    },
+
+    sendPrivateReply: async (ctx, commentId, message) => sendMessage(ctx, { comment_id: commentId }, message),
+
+    sendDirectMessage: async (ctx, recipientId, message) => sendMessage(ctx, { id: recipientId }, message),
+
+    checkFollowStatus: async (ctx, userId) => {
+      try {
+        const res = await graphRequest<{ is_user_follow_business?: boolean }>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(userId)}`, { fields: 'is_user_follow_business', ...auth(ctx.accessToken) }),
+        )
+        if (res.is_user_follow_business === true) return 'following'
+        if (res.is_user_follow_business === false) return 'not_following'
+        return 'unknown'
+      } catch {
+        // Instagram only answers after the person has messaged the account (spec §10.4). Never guess.
+        return 'unknown'
+      }
+    },
+
+    // A refused read here means sends would be refused too, so the account page can warn without messaging anyone.
+    checkMessagingAccess: async (ctx) => {
+      try {
+        await graphRequest<unknown>(fetchImpl, withQuery(`${graph}/me/conversations`, { platform: 'instagram', limit: 1, fields: 'id', ...auth(ctx.accessToken) }))
+        return true
+      } catch (err) {
+        if (err instanceof ProviderError && err.providerCode === 'messages_access_off') return false
+        throw err
+      }
+    },
+
+    listRecentComments: async (ctx, { since, mediaLimit }) => {
+      assertRoomForBackgroundReads()
+      const media = await graphRequest<{ data?: { id: string }[] }>(fetchImpl, withQuery(`${graph}/me/media`, { fields: 'id', limit: mediaLimit, ...auth(ctx.accessToken) }))
+      const events: NormalizedEvent[] = []
+      for (const m of media.data ?? []) {
+        const res = await graphRequest<{ data?: CommentItem[] }>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(m.id)}/comments`, { fields: 'id,text,timestamp,from{id,username}', limit: 50, ...auth(ctx.accessToken) }),
+        )
+        for (const c of res.data ?? []) {
+          const at = c.timestamp ? new Date(c.timestamp) : null
+          if (!at || at < since || !c.from?.id) continue
+          events.push({
+            provider: 'instagram',
+            accountProviderId: ctx.providerAccountId,
+            kind: 'comment',
+            actor: { providerUserId: c.from.id, ...(c.from.username ? { username: c.from.username } : {}) },
+            objectId: c.id,
+            postId: m.id,
+            ...(c.text !== undefined ? { text: c.text } : {}),
+            occurredAt: at,
+            isEcho: false,
+          })
+        }
+      }
+      return events
+    },
+
+    // Backup only: with Instagram Login Meta sends tap notifications. Here `user_id` is honoured, so the
+    // person's thread is found directly; it's remembered all the same (reads are slow).
+    listMessagesFrom: async (ctx, { userId, since, threadId }) => {
+      assertRoomForBackgroundReads()
+      const readThread = (id: string) =>
+        graphRequest<{ data?: ThreadMessage[] }>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(id)}/messages`, { fields: 'id,message,from,created_time', limit: 10, ...auth(ctx.accessToken) }),
+        )
+      const findThread = async () => {
+        const res = await graphRequest<{ data?: { id?: string }[] }>(
+          fetchImpl,
+          withQuery(`${graph}/me/conversations`, { platform: 'instagram', user_id: userId, fields: 'id', ...auth(ctx.accessToken) }),
+        )
+        return res.data?.[0]?.id ?? null
+      }
+
+      let thread = threadId ?? null
+      let res: { data?: ThreadMessage[] } | null = null
+      if (thread) {
+        try {
+          res = await readThread(thread)
+        } catch (err) {
+          if (err instanceof ProviderError && err.retryable) throw err
+          thread = null
+        }
+      }
+      if (!res) {
+        thread = await findThread()
+        if (!thread) return { events: [], threadId: null }
+        res = await readThread(thread)
+      }
+
+      const events: NormalizedEvent[] = []
+      for (const m of res.data ?? []) {
+        const at = m.created_time ? new Date(m.created_time) : null
+        if (!at || at < since || !m.from?.id || m.from.id === ctx.providerAccountId) continue
+        events.push({
+          provider: 'instagram',
+          accountProviderId: ctx.providerAccountId,
+          kind: 'postback',
+          actor: { providerUserId: m.from.id, ...(m.from.username ? { username: m.from.username } : {}) },
+          objectId: m.id,
+          ...(m.message !== undefined ? { text: m.message } : {}),
+          occurredAt: at,
+          isEcho: false,
+        })
+      }
+      return { events: events.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()), threadId: thread }
+    },
+
+    verifyWebhook: ({ rawBody, headers }) => {
+      const signature = headers.get('x-hub-signature-256')
+      return webhookSecrets.some((key) => verifyHubSignature(key, rawBody, signature))
+    },
+    normalizeWebhookEvent: (payload) => normalizeInstagramPayload('instagram', payload),
+  }
+}
