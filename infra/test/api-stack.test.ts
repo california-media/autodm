@@ -160,6 +160,16 @@ describe('ApiStack', () => {
     })
   })
 
+  it('names the Lambdas autodm-… so they stand apart from other projects in the account (2026-12-04)', () => {
+    const names = (tpl: Template) =>
+      Object.values(tpl.findResources('AWS::Lambda::Function'))
+        .map((f) => f.Properties.FunctionName as string | undefined)
+        .filter(Boolean)
+        .sort()
+    expect(names(synth({ stage: 'prod' }))).toEqual(['autodm-api', 'autodm-cron', 'autodm-worker'])
+    expect(names(t)).toEqual(['autodm-dev-api', 'autodm-dev-cron', 'autodm-dev-worker'])
+  })
+
   it('never creates a VPC or NAT gateway (cost trap)', () => {
     expect(JSON.stringify(t.toJSON())).not.toMatch(/AWS::EC2::(NatGateway|VPC)/)
   })

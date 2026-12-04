@@ -92,6 +92,8 @@ export class ApiStack extends Stack {
     const label = (name: 'api' | 'worker' | 'cron') => name.charAt(0).toUpperCase() + name.slice(1)
     const fn = (name: 'api' | 'worker' | 'cron', memorySize: number, timeout: Duration) =>
       new nodejs.NodejsFunction(this, `${label(name)}Function`, {
+        // autodm-api / autodm-worker / autodm-cron (prod); autodm-dev-… for the dev stage.
+        functionName: stage === 'prod' ? `autodm-${name}` : `autodm-${stage}-${name}`,
         entry: handlerEntry(name),
         handler: 'handler',
         runtime: lambda.Runtime.NODEJS_26_X,
