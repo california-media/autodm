@@ -130,10 +130,18 @@ async function checkPersonForTaps(
   try {
     const found = await provider.listMessagesFrom(
       { providerAccountId: account.providerAccountId, accessToken: decryptSecret(account.token, deps.keyring), scope, accountId: account._id },
-      { userId: contact.providerUserId, ...(contact.username ? { username: contact.username } : {}), since: person.since },
+      {
+        userId: contact.providerUserId,
+        ...(contact.username ? { username: contact.username } : {}),
+        since: person.since,
+        ...(contact.conversationId ? { threadId: contact.conversationId } : {}),
+      },
     )
+    if (found.threadId && found.threadId !== contact.conversationId) {
+      await scope.collection<ContactDoc>('contacts').updateOne({ _id: contact._id }, { $set: { conversationId: found.threadId } })
+    }
     // Found in this person's thread, so it's theirs, whatever id the conversation shows for them.
-    const events = found.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
+    const events = found.events.filter((e) => !e.isEcho && e.occurredAt >= person.since).map((e) => ({ ...e, actor: who }))
     const { accepted } = await storeEvents(deps, provider.id, events)
     if (accepted > 0) deps.logger.info({ accountId: account._id.toHexString(), accepted }, 'tap check found taps Meta did not send')
     return accepted
@@ -145,10 +153,10 @@ async function checkPersonForTaps(
 
 export const TAP_CHECK_JOB = 'taps.check'
 /**
- * Seconds between quick checks once a button goes out (about two minutes in all): most people tap within
- * seconds, so the reply follows in a few seconds instead of waiting for the minute check.
+ * Seconds between quick checks once a button goes out (about two minutes in all): every 2 s while people
+ * usually tap, then less often. The reply follows in a few seconds instead of waiting for the minute check.
  */
-export const QUICK_TAP_CHECKS = [3, 3, 4, 5, 5, 5, 5, 10, 10, 15, 15, 20, 20]
+export const QUICK_TAP_CHECKS = [...Array<number>(20).fill(2), 3, 3, 3, 3, 3, 5, 5, 5, 5, 10, 10, 15, 15]
 
 export interface TapCheckPayload {
   orgId: string
@@ -173,7 +181,9 @@ export async function quickTapCheck(deps: PollDeps, payload: TapCheckPayload): P
     .findOne({ _id: new ObjectId(payload.runId) }, { projection: { status: 1, updatedAt: 1, accountId: 1, contactId: 1 } })
   // Tapped, finished, or waiting on a newer button (which has its own checks): nothing more to do here.
   if (!run || run.status !== 'waiting' || run.updatedAt.getTime() !== new Date(payload.waitingSince).getTime()) return
-  await checkPersonForTaps(deps, { orgId, accountId: run.accountId, contactId: run.contactId, since: new Date(run.updatedAt.getTime() - TAP_SLACK_MS) })
+  // Schedule the next check first, so a slow read (1–3 s on Instagram) doesn't stretch the gaps. A check
+  // that finds the run tapped stops the chain; overlapping reads of the same tap are deduplicated.
   const next = QUICK_TAP_CHECKS[payload.check + 1]
   if (next !== undefined) await deps.queue.enqueue({ type: TAP_CHECK_JOB, payload: { ...payload, check: payload.check + 1 } }, { delaySec: next })
+  await checkPersonForTaps(deps, { orgId, accountId: run.accountId, contactId: run.contactId, since: new Date(run.updatedAt.getTime() - TAP_SLACK_MS) })
 }

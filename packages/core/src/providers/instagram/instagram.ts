@@ -39,8 +39,15 @@ interface CommentItem {
 }
 
 interface ConversationItem {
+  id?: string
   participants?: { data?: { id?: string; username?: string }[] }
-  messages?: { data?: { id: string; message?: string; from?: { id?: string; username?: string }; created_time?: string }[] }
+}
+
+interface ThreadMessage {
+  id: string
+  message?: string
+  from?: { id?: string; username?: string }
+  created_time?: string
 }
 
 interface MediaItem {
@@ -316,42 +323,59 @@ export function createInstagramProvider(env: InstagramEnv, fetchImpl: typeof fet
     },
 
     // Meta keeps every tap and reply in the conversation even when it sends no notification for it.
-    listMessagesFrom: async (ctx, { userId, username, since }) => {
-      const threads = async (extra: Record<string, string | number>) => {
-        const fields = 'participants,messages.limit(20){id,message,from,created_time}'
-        const url = withQuery(`${graph}/${account(ctx)}/conversations`, { platform: 'instagram', fields, ...extra, ...auth(ctx.accessToken) })
-        return (await graphRequest<{ data?: ConversationItem[] }>(fetchImpl, url)).data ?? []
+    // Conversation reads are slow (loading every thread's messages took ~10 s; one thread ~1.6 s), and
+    // `user_id` is ignored here, so find the thread from participants once and then read only it.
+    listMessagesFrom: async (ctx, { userId, username, since, threadId }) => {
+      const readThread = (id: string) =>
+        graphRequest<{ data?: ThreadMessage[] }>(
+          fetchImpl,
+          withQuery(`${graph}/${encodeURIComponent(id)}/messages`, { fields: 'id,message,from,created_time', limit: 10, ...auth(ctx.accessToken) }),
+        )
+      const findThread = async (): Promise<string | null> => {
+        const res = await graphRequest<{ data?: ConversationItem[] }>(
+          fetchImpl,
+          withQuery(`${graph}/${account(ctx)}/conversations`, { platform: 'instagram', fields: 'participants', limit: 50, ...auth(ctx.accessToken) }),
+        )
+        const threads = res.data ?? []
+        const has = (t: ConversationItem, match: (p: { id?: string; username?: string }) => boolean) => (t.participants?.data ?? []).some(match)
+        // The id from a comment may differ from the person's messaging id: fall back to the username.
+        const found = threads.find((t) => has(t, (p) => p.id === userId)) ?? (username ? threads.find((t) => has(t, (p) => p.username === username)) : undefined)
+        return found?.id ?? null
       }
-      let found: ConversationItem[]
-      try {
-        found = await threads({ user_id: userId })
-      } catch (err) {
-        if (err instanceof ProviderError && err.retryable) throw err
-        found = [] // Meta refuses an id it doesn't know as a messaging id; try the username below.
-      }
-      // The id from a comment may differ from the person's messaging id: look the thread up by username.
-      if (found.length === 0 && username) {
-        found = (await threads({ limit: 25 })).filter((t) => (t.participants?.data ?? []).some((p) => p.username === username))
-      }
-      const events: NormalizedEvent[] = []
-      for (const t of found) {
-        for (const m of t.messages?.data ?? []) {
-          const at = m.created_time ? new Date(m.created_time) : null
-          if (!at || at < since || !m.from?.id || m.from.id === ctx.providerAccountId) continue
-          events.push({
-            provider: 'instagram',
-            accountProviderId: ctx.providerAccountId,
-            // Same kind and id a postback notification would get, so a late notification is a duplicate.
-            kind: 'postback',
-            actor: { providerUserId: m.from.id, ...(m.from.username ? { username: m.from.username } : {}) },
-            objectId: m.id,
-            ...(m.message !== undefined ? { text: m.message } : {}),
-            occurredAt: at,
-            isEcho: false,
-          })
+
+      let thread = threadId ?? null
+      let res: { data?: ThreadMessage[] } | null = null
+      if (thread) {
+        try {
+          res = await readThread(thread)
+        } catch (err) {
+          if (err instanceof ProviderError && err.retryable) throw err
+          thread = null // gone or not readable any more: find it again
         }
       }
-      return events.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+      if (!res) {
+        thread = await findThread()
+        if (!thread) return { events: [], threadId: null }
+        res = await readThread(thread)
+      }
+
+      const events: NormalizedEvent[] = []
+      for (const m of res.data ?? []) {
+        const at = m.created_time ? new Date(m.created_time) : null
+        if (!at || at < since || !m.from?.id || m.from.id === ctx.providerAccountId) continue
+        events.push({
+          provider: 'instagram',
+          accountProviderId: ctx.providerAccountId,
+          // Same kind and id a postback notification would get, so a late notification is a duplicate.
+          kind: 'postback',
+          actor: { providerUserId: m.from.id, ...(m.from.username ? { username: m.from.username } : {}) },
+          objectId: m.id,
+          ...(m.message !== undefined ? { text: m.message } : {}),
+          occurredAt: at,
+          isEcho: false,
+        })
+      }
+      return { events: events.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()), threadId: thread }
     },
 
     // Unified Login webhooks arrive on the Meta app's Instagram object, signed with the Meta app secret. A

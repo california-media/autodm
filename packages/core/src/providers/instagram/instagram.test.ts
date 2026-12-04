@@ -401,59 +401,70 @@ describe('Instagram messages check (live test 2026-11-30)', () => {
 })
 
 // Meta keeps every tap in the conversation even when it sends no message notification, so AutoDM
-// reads the thread of the person it's waiting on.
+// reads the thread of the person it's waiting on. Conversation reads are slow (1.5–10 s), so the thread
+// is found once and then read on its own.
 describe('messages from one person (tap check without message notifications)', () => {
   const since = new Date('2026-12-04T11:48:20Z')
-  const thread = {
+  const threads = { data: [{ id: 'T-other', participants: { data: [{ id: IG, username: 'shop' }, { id: 'IGSID-1', username: 'someone' }] } }, { id: 'T-waqar', participants: { data: [{ id: IG, username: 'shop' }, { id: 'IGSID-7', username: 'waqar' }] } }] }
+  const messages = {
     data: [
-      {
-        participants: { data: [{ id: IG, username: 'shop' }, { id: 'IGSID-7', username: 'waqar' }] },
-        messages: {
-          data: [
-            { id: 'mid-3', message: "I'm following ✅", from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:48:26+0000' },
-            { id: 'mid-2', message: '', from: { id: IG, username: 'shop' }, created_time: '2026-12-04T11:48:22+0000' },
-            { id: 'mid-1', message: 'old tap', from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:25:22+0000' },
-          ],
-        },
-      },
+      { id: 'mid-3', message: "I'm following ✅", from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:48:26+0000' },
+      { id: 'mid-2', message: '', from: { id: IG, username: 'shop' }, created_time: '2026-12-04T11:48:22+0000' },
+      { id: 'mid-1', message: 'old tap', from: { id: 'IGSID-7', username: 'waqar' }, created_time: '2026-12-04T11:25:22+0000' },
     ],
   }
+  const tapEvent = {
+    provider: 'instagram',
+    accountProviderId: IG,
+    kind: 'postback',
+    actor: { providerUserId: 'IGSID-7', username: 'waqar' },
+    objectId: 'mid-3',
+    text: "I'm following ✅",
+    occurredAt: new Date('2026-12-04T11:48:26Z'),
+    isEcho: false,
+  }
 
-  it("returns the person's messages since the button, as taps, from that person's thread only", async () => {
-    const { calls, fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: thread } })
-    const events = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', username: 'waqar', since })
-    expect(events).toEqual([
-      {
-        provider: 'instagram',
-        accountProviderId: IG,
-        kind: 'postback',
-        actor: { providerUserId: 'IGSID-7', username: 'waqar' },
-        objectId: 'mid-3',
-        text: "I'm following ✅",
-        occurredAt: new Date('2026-12-04T11:48:26Z'),
-        isEcho: false,
-      },
-    ])
-    const url = new URL(calls[0]!.url)
-    expect(url.searchParams.get('platform')).toBe('instagram')
-    expect(url.searchParams.get('user_id')).toBe('IGSID-7')
-    expect(url.searchParams.get('appsecret_proof')).toBeTruthy()
+  it("finds the person's thread, then returns their messages since the button as taps, with the thread to reuse", async () => {
+    const { calls, fetchImpl } = fakeFetch({
+      [`GET ${GRAPH}/${IG}/conversations`]: { body: threads },
+      [`GET ${GRAPH}/T-waqar/messages`]: { body: messages },
+    })
+    const result = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', username: 'waqar', since })
+    expect(result).toEqual({ events: [tapEvent], threadId: 'T-waqar' })
+    const lookup = new URL(calls[0]!.url)
+    expect(lookup.searchParams.get('platform')).toBe('instagram')
+    // Only who is in each thread: loading every thread's messages took ~10 s.
+    expect(lookup.searchParams.get('fields')).toBe('participants')
+    expect(new URL(calls[1]!.url).searchParams.get('appsecret_proof')).toBeTruthy()
+  })
+
+  it('reads only the remembered thread on later checks', async () => {
+    const { calls, fetchImpl } = fakeFetch({ [`GET ${GRAPH}/T-waqar/messages`]: { body: messages } })
+    const result = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since, threadId: 'T-waqar' })
+    expect(result).toEqual({ events: [tapEvent], threadId: 'T-waqar' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('looks the thread up again when the remembered one is gone', async () => {
+    const { calls, fetchImpl } = fakeFetch({
+      [`GET ${GRAPH}/T-old/messages`]: { status: 400, body: { error: { message: 'Unsupported get request', code: 100 } } },
+      [`GET ${GRAPH}/${IG}/conversations`]: { body: threads },
+      [`GET ${GRAPH}/T-waqar/messages`]: { body: messages },
+    })
+    const result = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since, threadId: 'T-old' })
+    expect(result.threadId).toBe('T-waqar')
+    expect(calls).toHaveLength(3)
   })
 
   it("finds the thread by username when the commenter's id isn't their messaging id", async () => {
-    const calls: string[] = []
-    const fetchImpl = (async (input: string | URL | Request) => {
-      calls.push(String(input))
-      const body = String(input).includes('user_id=') ? { data: [] } : thread
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
-    }) as typeof fetch
-    const events = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'COMMENT-ID-9', username: 'waqar', since })
-    expect(events.map((e) => e.objectId)).toEqual(['mid-3'])
-    expect(calls).toHaveLength(2)
+    const { fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: threads }, [`GET ${GRAPH}/T-waqar/messages`]: { body: messages } })
+    const result = await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'COMMENT-ID-9', username: 'waqar', since })
+    expect(result.threadId).toBe('T-waqar')
+    expect(result.events.map((e) => e.objectId)).toEqual(['mid-3'])
   })
 
-  it('returns nothing when the person has no thread', async () => {
+  it('returns nothing when the person has no thread yet', async () => {
     const { fetchImpl } = fakeFetch({ [`GET ${GRAPH}/${IG}/conversations`]: { body: { data: [] } } })
-    expect(await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since })).toEqual([])
+    expect(await createInstagramProvider(env, fetchImpl).listMessagesFrom!(ctx, { userId: 'IGSID-7', since })).toEqual({ events: [], threadId: null })
   })
 })

@@ -23,6 +23,8 @@ export type ContactDoc = TenantDoc & {
   provider: string
   providerUserId: string
   username: string | null
+  /** The platform's conversation with this person, remembered by the tap check (finding it is slow). */
+  conversationId?: string
   stage: 'new' | 'interested' | 'qualified' | 'converted' | 'lost'
   tags: string[]
   source: { postId: string | null; commentId: string | null }

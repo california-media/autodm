@@ -78,9 +78,13 @@ export interface SocialProvider extends OAuthProvider {
   listRecentComments?(ctx: ProviderContext, opts: { since: Date; mediaLimit: number }): Promise<NormalizedEvent[]>
   /**
    * One person's messages to this account since `since` (a button tap shows as its title), read from
-   * the conversation. For when the platform keeps taps but sends no message notifications.
+   * the conversation. For when the platform keeps taps but sends no message notifications. `threadId`
+   * from an earlier call skips finding the conversation again (slow on Instagram).
    */
-  listMessagesFrom?(ctx: ProviderContext, opts: { userId: string; username?: string; since: Date }): Promise<NormalizedEvent[]>
+  listMessagesFrom?(
+    ctx: ProviderContext,
+    opts: { userId: string; username?: string; since: Date; threadId?: string },
+  ): Promise<{ events: NormalizedEvent[]; threadId: string | null }>
   verifyWebhook(req: { rawBody: string; headers: Headers }): boolean
   normalizeWebhookEvent(payload: unknown): NormalizedEvent[]
 }

@@ -114,7 +114,7 @@ describe('tap check (Meta keeps taps in the conversation but may send no notific
 
   it('feeds a tap Meta never sent into the normal pipeline, as the person the run waits for', async () => {
     const w = await waiting({ waitingSince: new Date(NOW.getTime() - 120_000) })
-    const listMessagesFrom = vi.fn(async () => [tap(w.providerAccountId, `mid-${w.orgId.toHexString()}`, new Date(NOW.getTime() - 60_000))])
+    const listMessagesFrom = vi.fn(async () => ({ events: [tap(w.providerAccountId, `mid-${w.orgId.toHexString()}`, new Date(NOW.getTime() - 60_000))], threadId: 'T-1' }))
     const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
     await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
 
@@ -128,9 +128,21 @@ describe('tap check (Meta keeps taps in the conversation but may send no notific
     expect(opts.since.getTime()).toBeLessThanOrEqual(NOW.getTime() - 120_000)
   })
 
+  it("remembers the person's thread and reads only that one next time", async () => {
+    const w = await waiting({ waitingSince: new Date(NOW.getTime() - 120_000) })
+    const listMessagesFrom = vi.fn(async () => ({ events: [], threadId: `T-${w.orgId.toHexString()}` }))
+    const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
+    const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
+    await pollTaps(deps, NOW)
+    await pollTaps(deps, NOW)
+    const calls = listMessagesFrom.mock.calls.map((c) => (c as unknown as [unknown, { userId: string; threadId?: string }])[1]).filter((o) => o.userId === w.providerUserId)
+    expect(calls[0]?.threadId).toBeUndefined()
+    expect(calls[1]?.threadId).toBe(`T-${w.orgId.toHexString()}`)
+  })
+
   it('handles each tap once however many checks see it', async () => {
     const w = await waiting({ waitingSince: new Date(NOW.getTime() - 120_000) })
-    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [tap(w.providerAccountId, `once-${w.orgId.toHexString()}`, NOW)] } as SocialProvider
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => ({ events: [tap(w.providerAccountId, `once-${w.orgId.toHexString()}`, NOW)], threadId: 'T-1' }) } as SocialProvider
     const deps = { data, env, keyring, logger, queue, providerFor: () => provider }
     await pollTaps(deps, NOW)
     await pollTaps(deps, NOW)
@@ -141,7 +153,7 @@ describe('tap check (Meta keeps taps in the conversation but may send no notific
   it("skips runs that aren't waiting, or waited longer than a reply still counts as a tap (24 h)", async () => {
     const stale = await waiting({ waitingSince: new Date(NOW.getTime() - 25 * 3_600_000) })
     const done = await waiting({ waitingSince: new Date(NOW.getTime() - 60_000), status: 'completed' })
-    const listMessagesFrom = vi.fn(async () => [])
+    const listMessagesFrom = vi.fn(async () => ({ events: [], threadId: null }))
     const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
     await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
     const askedFor = listMessagesFrom.mock.calls.map((c) => (c as unknown as [unknown, { userId: string }])[1].userId)
@@ -152,7 +164,7 @@ describe('tap check (Meta keeps taps in the conversation but may send no notific
   it('ignores messages from before the run started waiting', async () => {
     const w = await waiting({ waitingSince: new Date(NOW.getTime() - 60_000) })
     const old = tap(w.providerAccountId, `old-${w.orgId.toHexString()}`, new Date(NOW.getTime() - 3_600_000))
-    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [old] } as SocialProvider
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => ({ events: [old], threadId: 'T-1' }) } as SocialProvider
     await pollTaps({ data, env, keyring, logger, queue, providerFor: () => provider }, NOW)
     expect(await db.collection('webhook_events').countDocuments({ dedupeKey: `postback:old-${w.orgId.toHexString()}` })).toBe(0)
   })
@@ -187,7 +199,7 @@ describe('quick tap check (every few seconds just after the button)', () => {
 
   it('reads the conversation and checks again shortly while the run still waits on that button', async () => {
     const w = await waitingRun()
-    const listMessagesFrom = vi.fn(async () => [])
+    const listMessagesFrom = vi.fn(async () => ({ events: [], threadId: null }))
     const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
     await quickTapCheck({ data, env, keyring, logger, queue: timedQueue, providerFor: () => provider }, w.payload)
     expect(listMessagesFrom).toHaveBeenCalledOnce()
@@ -196,7 +208,7 @@ describe('quick tap check (every few seconds just after the button)', () => {
 
   it('stops once the run was tapped, or waits on a newer button (that one has its own checks)', async () => {
     const tapped = await waitingRun({ status: 'running' })
-    const listMessagesFrom = vi.fn(async () => [])
+    const listMessagesFrom = vi.fn(async () => ({ events: [], threadId: null }))
     const provider = { ...createMockProvider(env), listMessagesFrom } as SocialProvider
     const deps = { data, env, keyring, logger, queue: timedQueue, providerFor: () => provider }
     await quickTapCheck(deps, tapped.payload)
@@ -208,12 +220,14 @@ describe('quick tap check (every few seconds just after the button)', () => {
 
   it('hands over to the minute check after about two minutes', async () => {
     const w = await waitingRun()
-    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [] } as SocialProvider
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => ({ events: [], threadId: null }) } as SocialProvider
     await quickTapCheck({ data, env, keyring, logger, queue: timedQueue, providerFor: () => provider }, { ...w.payload, check: QUICK_TAP_CHECKS.length - 1 })
     expect(delayed).toEqual([])
     const total = QUICK_TAP_CHECKS.reduce((a, b) => a + b, 0)
     expect(total).toBeGreaterThanOrEqual(100)
     expect(total).toBeLessThanOrEqual(150)
+    // Every 2 seconds while people usually tap.
+    expect(QUICK_TAP_CHECKS.slice(0, 15).every((d) => d === 2)).toBe(true)
   })
 
   it('feeds a tap it finds into the pipeline like the minute check does', async () => {
@@ -222,7 +236,7 @@ describe('quick tap check (every few seconds just after the button)', () => {
       provider: 'instagram', accountProviderId: w.providerAccountId, kind: 'postback', actor: { providerUserId: 'other', username: 'waqar' },
       objectId: `quick-mid-${w.orgId.toHexString()}`, text: "I'm following ✅", occurredAt: NOW, isEcho: false,
     }
-    const provider = { ...createMockProvider(env), listMessagesFrom: async () => [found] } as SocialProvider
+    const provider = { ...createMockProvider(env), listMessagesFrom: async () => ({ events: [found], threadId: 'T-1' }) } as SocialProvider
     await quickTapCheck({ data, env, keyring, logger, queue: timedQueue, providerFor: () => provider }, w.payload)
     const stored = await db.collection('webhook_events').findOne({ dedupeKey: `postback:quick-mid-${w.orgId.toHexString()}` })
     expect(stored?.event.actor.providerUserId).toBe(w.providerUserId)
