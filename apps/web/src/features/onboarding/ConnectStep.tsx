@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button.tsx'
 import { apiFetch } from '../../lib/api.ts'
 import { goTo } from '../../lib/navigate.ts'
 import { FormError } from '../auth/FormError.tsx'
+import { connectRequestBody } from '../accounts/connect-request.ts'
 
 type Provider = ProviderCatalog['providers'][number]
 
@@ -22,7 +23,7 @@ export function ProviderList({ slug, providers }: { slug: string; providers: Pro
     try {
       const { url } = await apiFetch(`/v1/w/${slug}/accounts/connect`, connectStartResponseSchema, {
         method: 'POST',
-        body: JSON.stringify({ provider }),
+        body: connectRequestBody(provider),
       })
       goTo(url)
     } catch {

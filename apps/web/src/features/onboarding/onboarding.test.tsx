@@ -75,6 +75,22 @@ describe('ConnectStep', () => {
   })
 })
 
+describe('ConnectStep test link (option C)', () => {
+  it('connects Instagram with Instagram Login when the page address ends with ?via=instagram', async () => {
+    window.history.replaceState(null, '', '/w/maya/accounts?via=instagram')
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ url: 'https://www.instagram.com/oauth/authorize?state=S' }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    )
+    const user = userEvent.setup()
+    const instagramOnly = [{ id: 'instagram' as const, name: 'Instagram', available: true, reason: null }]
+    renderWithI18n(<ConnectStep slug="maya" providers={instagramOnly} onSkip={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: en.onboarding.connect.connect }))
+    await waitFor(() => expect(nav.goTo).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=S'))
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ provider: 'instagram', via: 'instagram' }))
+    window.history.replaceState(null, '', '/')
+  })
+})
+
 describe('MockConsent', () => {
   const redirectUri = 'https://api.test/v1/oauth/mock/callback'
 

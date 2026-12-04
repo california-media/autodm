@@ -22,6 +22,7 @@ import { connectStartResponseSchema } from '@autodm/shared'
 import { accountsQuery, providersQuery } from '../../lib/workspace.ts'
 import { ProviderList } from '../onboarding/ConnectStep.tsx'
 import { AccountCard } from './AccountCard.tsx'
+import { connectRequestBody } from './connect-request.ts'
 
 export function ConnectResultAlert({ result }: { result: ConnectResult | undefined }) {
   const { t } = useTranslation()
@@ -63,7 +64,7 @@ export function AccountsPanel({ slug, canManage }: { slug: string; canManage: bo
     mutationFn: (account: ConnectedAccount) =>
       apiFetch(`/v1/w/${slug}/accounts/connect`, connectStartResponseSchema, {
         method: 'POST',
-        body: JSON.stringify({ provider: account.provider }),
+        body: connectRequestBody(account.provider),
       }),
     onSuccess: ({ url }) => goTo(url),
   })
