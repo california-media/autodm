@@ -248,3 +248,13 @@ Reason: creators without an ad account may be blocked, and every extra permissio
 - **Done:** a DM refused with `messages_access_off` sets `messagesBlockedAt` on the account. The account page shows how to switch messages on, how many people are waiting, and a "Check again" button (read-only `GET /{ig}/conversations`). When messages work (that check, or the next message that goes through), the warning clears and the missed messages are sent again (runs failed with `messages_access_off`, comments up to 7 days old).
 - **Done:** "Send again" on failed runs in Recent runs (managers; up to 7 days; not for broken runs such as `too_many_steps`). Steps already sent aren't repeated. The once-per-person-per-post mark stays, so the person isn't answered twice.
 - **Open:** Meta kept answering `(#200) … disabled access to Instagram Direct Messaging` for californiamediallc although the owner says "Allow access to messages" is on. Next: toggle off/on on that account, reconnect, then "Check again".
+
+## Live site check 2026-12-04 (autodm.voycell.com)
+
+- **Taps depend on the Instagram account, not the hosting.**
+  - @californiamedia received comments, DMs and button taps on the cloudflare test.
+  - @californiamediallc has only ever received comments, both on cloudflare and live.
+  - For @californiamediallc, Meta confirms the subscription (comments, messages, messaging_postbacks) but never sends messages or postbacks, and `GET /{ig}/conversations` returns an empty list.
+  - This matches Meta's Unified-login note: an Instagram account shared without its linked Facebook Page "might not receive messages or other webhook notifications that require instagram_manage_messages."
+  - **Open:** Meta's documented workaround is a second login configuration that shares the Page (with `pages_show_list`, and Advanced Access for customers without a role on the app). The alternative is Instagram Login (branch `instagram-login`).
+- **Fixed:** the live server was missing `INSTAGRAM_APP_SECRET`, which the cloudflare test had. It is now in SSM, and a signed test notification is accepted with either secret.
