@@ -7,6 +7,9 @@ export interface GraphError {
   code?: number
   error_subcode?: number
   message?: string
+  type?: string
+  /** Meta's request id: quote it to Meta support. */
+  fbtrace_id?: string
 }
 
 export interface Classified {

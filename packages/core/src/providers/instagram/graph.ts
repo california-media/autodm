@@ -40,7 +40,8 @@ export async function graphRequest<T>(fetchImpl: typeof fetch, url: string, init
   const message = body.error?.message ?? `Instagram returned ${res.status}`
   const { providerCode, retryable } = classifyGraphError(body.error ?? {}, res.status)
   // Platform failures surface as 502 from our API, never as Instagram's own status (e.g. 401/403).
-  throw new ProviderError(message, providerCode, retryable, { httpStatus: 502 })
+  // Meta's own error (code, subcode, trace id) rides along as the cause, for diagnosis; never the request.
+  throw new ProviderError(message, providerCode, retryable, { httpStatus: 502, ...(body.error ? { cause: body.error } : {}) })
 }
 
 export function withQuery(base: string, params: Record<string, string | number | undefined>): string {

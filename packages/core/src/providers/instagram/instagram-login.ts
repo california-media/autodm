@@ -4,6 +4,7 @@ import { INSTAGRAM_CAPABILITIES } from '../mock.ts'
 import { verifyHubSignature } from '../signature.ts'
 import type { NormalizedEvent } from '../events.ts'
 import type { OutboundMessage, ProviderContext, SocialProvider } from '../types.ts'
+import type { GraphError } from './errors.ts'
 import { graphRequest, withQuery } from './graph.ts'
 import { normalizeInstagramPayload } from './normalize.ts'
 import { assertRoomForBackgroundReads, cardRefused, formEncode, kindOf, messageBody, plainVersion } from './shared.ts'
@@ -33,6 +34,19 @@ interface MeResponse {
 }
 
 const PROFESSIONAL = new Set(['BUSINESS', 'MEDIA_CREATOR'])
+
+/** The error's message plus Meta's own code, subcode and trace id when Meta sent them. */
+function described(err: ProviderError): string {
+  const meta = err.cause as GraphError | undefined
+  if (!meta || typeof meta !== 'object' || err.cause instanceof Error) return err.message
+  const parts = [
+    meta.code !== undefined ? `code ${meta.code}` : '',
+    meta.error_subcode !== undefined ? `subcode ${meta.error_subcode}` : '',
+    meta.type ? `type ${meta.type}` : '',
+    meta.fbtrace_id ? `trace ${meta.fbtrace_id}` : '',
+  ].filter(Boolean)
+  return parts.length ? `${err.message} (${parts.join(', ')})` : err.message
+}
 
 /** An id as text, or null. A number is only trusted while it's exact: a 17-digit id read from JSON isn't. */
 function exactId(value: unknown): string | null {
@@ -96,9 +110,25 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
   const tokenCall = async (path: string, params: Record<string, string>) => {
     try {
       return await graphRequest<TokenResponse>(fetchImpl, withQuery(`https://graph.instagram.com${path}`, params))
+    } catch (first) {
+      if (!(first instanceof ProviderError) || first.retryable) throw first
+      try {
+        return await graphRequest<TokenResponse>(fetchImpl, withQuery(`${graph}${path}`, params))
+      } catch (second) {
+        // Keep both answers: which address said what is the clue when this fails live.
+        if (!(second instanceof ProviderError)) throw second
+        throw new ProviderError(`${described(first)} | versioned address: ${described(second)}`, second.providerCode, second.retryable, { cause: second })
+      }
+    }
+  }
+
+  /** Names the connection step in the error, so the log says where Meta refused (never any key). */
+  const step = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run()
     } catch (err) {
-      if (!(err instanceof ProviderError) || err.retryable) throw err
-      return graphRequest<TokenResponse>(fetchImpl, withQuery(`${graph}${path}`, params))
+      if (!(err instanceof ProviderError)) throw err
+      throw new ProviderError(`Instagram Login, ${name}: ${described(err)}`, err.providerCode, err.retryable, { cause: err })
     }
   }
   const longLived = (shortToken: string) =>
@@ -120,17 +150,19 @@ export function createInstagramLoginProvider(env: InstagramLoginEnv, fetchImpl: 
 
     exchangeCode: async ({ code, redirectUri }) => {
       const short = unwrapToken(
-        await graphRequest<ShortTokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code }).toString(),
-        }),
+        await step('code exchange', () =>
+          graphRequest<ShortTokenResponse>(fetchImpl, 'https://api.instagram.com/oauth/access_token', {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code }).toString(),
+          }),
+        ),
       )
-      const long = await longLived(short.access_token)
-      const me = await graphRequest<MeResponse>(
+      const long = await step('60-day key exchange', () => longLived(short.access_token))
+      const me = await step('profile read', () => graphRequest<MeResponse>(
         fetchImpl,
         withQuery(`${graph}/me`, { fields: 'id,user_id,username,name,profile_picture_url,account_type', ...auth(long.access_token) }),
-      )
+      ))
       if (!PROFESSIONAL.has((me.account_type ?? '').toUpperCase())) {
         throw new ValidationError('Only Instagram Business or Creator accounts can be connected', { reason: 'instagram_account_type' })
       }

@@ -365,3 +365,36 @@ describe('Instagram Login: taps', () => {
     expect(events[0]).toMatchObject({ kind: 'postback', objectId: 'mid3', payload: 'autodm:x:y', accountProviderId: IG })
   })
 })
+
+// Live 2026-12-04: the connection failed with "Unsupported request - method type: get" and the log
+// couldn't say which step. Each step now names itself, and both addresses' answers are kept.
+describe('Instagram Login: saying which step failed', () => {
+  const refused = { status: 400, body: { error: { message: 'Unsupported request - method type: get', code: 100, error_subcode: 33, fbtrace_id: 'TRACE1' } } }
+
+  it('names the 60-day key step and keeps both addresses\' answers', async () => {
+    const { fetchImpl } = fakeFetch({
+      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
+      'GET https://graph.instagram.com/access_token': refused,
+      [`GET ${GRAPH}/access_token`]: { status: 400, body: { error: { message: 'Other answer', code: 100, fbtrace_id: 'TRACE2' } } },
+    })
+    const err = await provider(fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ProviderError)
+    expect((err as Error).message).toMatch(/60-day key/)
+    expect((err as Error).message).toContain('Unsupported request - method type: get')
+    expect((err as Error).message).toContain('Other answer')
+    expect((err as Error).message).toContain('TRACE1')
+    expect((err as Error).message).not.toContain('short')
+  })
+
+  it('names the profile step', async () => {
+    const { fetchImpl } = fakeFetch({
+      'POST https://api.instagram.com/oauth/access_token': { body: { access_token: 'short' } },
+      'GET https://graph.instagram.com/access_token': { body: { access_token: 'IGAA-long', expires_in: 100 } },
+      [`GET ${GRAPH}/me`]: refused,
+    })
+    const err = await provider(fetchImpl).exchangeCode({ code: 'C', redirectUri: 'r' }).catch((e: unknown) => e)
+    expect((err as Error).message).toMatch(/profile/)
+    expect((err as ProviderError).providerCode).toBe('graph_100')
+  })
+})
+
